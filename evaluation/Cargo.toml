@@ -1,0 +1,29 @@
+[package]
+name = "quansium-evaluation"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "Evaluation of cryptographic libraries for Quansium Core"
+
+[dependencies]
+# Candidates. Versions are pinned exactly, see README.md.
+ml-dsa = { version = "=0.1.2", default-features = false, features = ["alloc"] }
+fips204 = { version = "=0.5.0", default-features = false, features = ["ml-dsa-65", "acvp-internal"] }
+libcrux-ml-dsa = { version = "=0.0.12", default-features = false, features = ["std", "mldsa65", "acvp"] }
+slh-dsa = "=0.2.0-rc.5"
+fips205 = { version = "=0.5.0", default-features = false, features = ["slh-dsa-sha2-192s", "acvp-internal"] }
+ml-kem = { version = "=0.3.4", default-features = false, features = ["alloc", "hazmat"] }
+fips203 = { version = "=0.5.0", default-features = false, features = ["ml-kem-768"] }
+libcrux-ml-kem = { version = "=0.0.12", default-features = false, features = ["std", "mlkem768"] }
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "std"] }
+sha2 = "=0.11.3"
+hkdf = "=0.13.0"
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc"] }
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc"] }
+
+# Test infrastructure.
+base64 = "0.22"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,12 @@
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+.env
+.env.*
+__pycache__/
+target/
+node_modules/
+evaluation/vectors/cache/
+evaluation/results/raw/

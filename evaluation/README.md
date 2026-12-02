@@ -41,6 +41,18 @@ The libcrux crates are built with their portable implementation, which is also t
 
 Quansium stores ML-DSA private keys as seeds, as set in decision 0024, so expanded private keys are not imported. These results are listed in `src/bin/correctness.rs` and the run fails if they change.
 
+### Differential tests
+
+[`results/differential.json`](results/differential.json) records the same random and malformed inputs sent to every candidate of an algorithm. Inputs come from SHA-512 in counter mode, so every run is identical.
+
+| Algorithm | Keys | Cases |
+| --- | --- | --- |
+| ML-DSA-65 | 300 | Key generation, deterministic and hedged signing, verification of valid signatures, flipped bits, random hint sections, random signatures, random public keys, altered messages, a context of 256 bytes |
+| ML-KEM-768 | 500 | Key generation, encapsulation, decapsulation, flipped bits in ciphertexts and keys, random ciphertexts and keys |
+| SLH-DSA-SHA2-192s | 6 | Key generation, deterministic and hedged signing, verification, 20 flipped bits per signature, random signatures and public keys |
+
+No candidate panicked. All results agree, with one difference: when a flipped bit gives a coefficient of at least q in an expanded ML-KEM private key, `fips203` rejects the key, while `ml-kem` and `libcrux-ml-kem` accept it. FIPS 203 decodes such a coefficient modulo q and requires only the hash check of the encapsulation key, so both behaviors meet the standard. This occurred in 10 of 500 cases.
+
 ## Reproduction
 
 Requirements: Rust through `rustup` and Python 3.12.
@@ -49,4 +61,5 @@ Requirements: Rust through `rustup` and Python 3.12.
 cd evaluation
 python3 vectors/fetch.py
 cargo run --release --bin correctness results/correctness.json
+cargo run --release --bin differential results/differential.json
 ```

@@ -35,3 +35,7 @@ jobs:
         run: cargo run --locked --release --bin correctness "$RUNNER_TEMP/correctness.json"
       - name: Compare with recorded results
         run: diff results/correctness.json "$RUNNER_TEMP/correctness.json"
+      - name: Run differential tests
+        run: cargo run --locked --release --bin differential "$RUNNER_TEMP/differential.json"
+      - name: Compare with recorded differential results
+        run: diff results/differential.json "$RUNNER_TEMP/differential.json"

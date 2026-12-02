@@ -19,7 +19,7 @@ Each candidate library is wrapped in an adapter with a common interface per algo
 | Argon2id | [`argon2`](https://crates.io/crates/argon2) | 0.6.0 | MIT or Apache-2.0 |
 | AES-256-GCM | [`aes-gcm`](https://crates.io/crates/aes-gcm) | 0.11.1 | Apache-2.0 or MIT |
 
-The libcrux crates are built with their portable implementation, which is also the one used in WebAssembly.
+On x86_64 the libcrux crates add an AVX2 implementation and select it at run time if the processor supports it. WebAssembly builds contain only the portable implementation. The vectors and the differential tests therefore run twice: once with the default build and once with `LIBCRUX_DISABLE_SIMD256=1`, which leaves only the portable implementation.
 
 ## Test vectors
 
@@ -53,13 +53,89 @@ Quansium stores ML-DSA private keys as seeds, as set in decision 0024, so expand
 
 No candidate panicked. All results agree, with one difference: when a flipped bit gives a coefficient of at least q in an expanded ML-KEM private key, `fips203` rejects the key, while `ml-kem` and `libcrux-ml-kem` accept it. FIPS 203 decodes such a coefficient modulo q and requires only the hash check of the encapsulation key, so both behaviors meet the standard. This occurred in 10 of 500 cases.
 
+### Timing tests
+
+`src/timing.rs` and `wasm/bench.mjs` follow dudect: two classes of inputs are measured in a random interleaved order, and Welch's t-test compares them on the full sample and on samples cropped at five percentiles. The largest absolute t above 4.5 marks a suspected dependence. Before each measurement the input is copied into the same buffer, because inputs at different addresses produced large t values in early runs that had nothing to do with the code under test.
+
+| Test | Classes |
+| --- | --- |
+| ML-KEM-768 decapsulation, control | The same pool of valid ciphertexts in both classes |
+| ML-KEM-768 decapsulation, control | Two pools of valid ciphertexts |
+| ML-KEM-768 decapsulation | Valid or random ciphertexts |
+| ML-KEM-768 decapsulation | A fixed or a random secret vector s, with the same encapsulation key, hash and z |
+| ML-KEM-768 decapsulation | Two different fixed secret vectors |
+| ECDSA P-256 signing | A fixed or a random private key |
+| AES-256-GCM decryption | Wrong first or wrong last tag byte, and a control with the same input |
+
+ML-DSA and SLH-DSA signing are not tested this way. The number of attempts of the ML-DSA signing loop depends on the key and the message by design, and SLH-DSA signing takes too long for the required number of samples.
+
+Results are in `results/timing-*.json` and `results/wasm-bench.json`. Native runs took place in a WSL2 virtual machine on an AMD Ryzen 5 5500, which also ran other work.
+
+* `ml-kem`, `fips203`, `p256` and the controls stayed below 4.5 in the native runs with one million samples.
+* The portable `libcrux-ml-kem` gave values from 2.4 to 46 for a fixed or random secret vector, and from 4.3 to 11.8 for two fixed secret vectors, in repeated native runs. In WebAssembly it gave 20.9 in a first run, with controls at 6.3 and 5.2, and 2.4 in a second run, with controls below 2.4. The differences of the medians are a few nanoseconds on 35 to 62 microseconds.
+* AES-256-GCM gave values from 0.7 to 23 for the first or last tag byte in repeated runs, while its control stayed below 2.
+
+These values are not reproducible between runs of the same test, so they cannot be attributed to the code on this machine. They do not rule out small secret-dependent differences. The tests have to be repeated on a dedicated machine with a pinned core and a fixed frequency before Core is released.
+
+### Speed
+
+Medians in microseconds. Native values come from `src/bin/speed.rs`, WebAssembly values from `wasm/bench.mjs` in Node.js 24 with V8 13.6, on the same machine. Signing uses the same key and 256 different messages of 256 bytes in both, because the number of attempts of ML-DSA signing depends on the message.
+
+| Operation | Candidate | Native | Native, portable libcrux | WebAssembly |
+| --- | --- | --- | --- | --- |
+| ML-DSA-65 key generation | `ml-dsa` | 401 | 371 | 1,116 |
+| | `fips204` | 207 | 207 | 319 |
+| | `libcrux-ml-dsa` | 48 | 96 | 121 |
+| ML-DSA-65 signing | `ml-dsa` | 950 | 944 | 2,764 |
+| | `fips204` | 416 | 413 | 565 |
+| | `libcrux-ml-dsa` | 108 | 316 | 397 |
+| ML-DSA-65 verification | `ml-dsa` | 200 | 198 | 586 |
+| | `fips204` | 130 | 133 | 181 |
+| | `libcrux-ml-dsa` | 52 | 98 | 125 |
+| ML-KEM-768 decapsulation | `ml-kem` | 100 | 100 | 172 |
+| | `fips203` | 59 | 59 | 91 |
+| | `libcrux-ml-kem` | 19 | 34 | 62 |
+| SLH-DSA-SHA2-192s signing | `slh-dsa` | 291,868 | 301,262 | 1,081,025 |
+| | `fips205` | 538,513 | 567,791 | 2,078,137 |
+| SLH-DSA-SHA2-192s verification | `slh-dsa` | 268 | 263 | 845 |
+| | `fips205` | 427 | 454 | 1,512 |
+| Argon2id, 64 MiB, 3 passes, 4 lanes | `argon2` | 115,520 | 120,968 | 144,704 |
+| ECDSA P-256 signing | `p256` | 445 | 469 | Not built |
+
+The columns for native runs come from separate builds, so values of candidates other than libcrux differ slightly between them.
+
+### WebAssembly
+
+`wasm/build.sh` builds one module per candidate for `wasm32-unknown-unknown` with `opt-level = 3`, link-time optimization and `panic = "abort"`. Each module contains key generation, signing or encapsulation, and verification or decapsulation. Every module reproduces the first NIST ACVP key generation vector and completes a round trip.
+
+| Module | Bytes | Bytes with gzip |
+| --- | --- | --- |
+| `ml-dsa` | 118,102 | 29,986 |
+| `fips204` | 229,319 | 44,291 |
+| `libcrux-ml-dsa` | 284,653 | 74,976 |
+| `ml-kem` | 51,413 | 17,891 |
+| `fips203` | 79,715 | 25,497 |
+| `libcrux-ml-kem` | 185,316 | 50,955 |
+| `slh-dsa` | 72,932 | 25,911 |
+| `fips205` | 116,914 | 37,828 |
+| `sha2`, `hkdf`, `argon2`, `aes-gcm` | 37,111 | 13,758 |
+
+`p256` 0.14 does not build for `wasm32-unknown-unknown` with its default features, because `ecdsa` enables `rfc6979`, which enables `crypto-bigint` with `getrandom`. Core has to select a randomness source for browsers explicitly. ECDSA is therefore measured natively only.
+
 ## Reproduction
 
-Requirements: Rust through `rustup` and Python 3.12.
+Requirements: Rust through `rustup`, Python 3.12 and Node.js 24.
 
 ```sh
 cd evaluation
 python3 vectors/fetch.py
 cargo run --release --bin correctness results/correctness.json
 cargo run --release --bin differential results/differential.json
+cargo run --release --bin speed results/speed-native.json
+cargo run --release --bin timing 1000000 results/timing-native.json
+cd wasm
+./build.sh
+node bench.mjs 200000 ../results/wasm-bench.json
 ```
+
+For the portable libcrux implementation, set `LIBCRUX_DISABLE_SIMD256=1` and use a separate `CARGO_TARGET_DIR`. The timing program takes a filter as a third argument, for example `"secret vector"`.

@@ -1,6 +1,7 @@
 //! ML-DSA-65 candidates (FIPS 204).
 
-use crate::{FixedRng, array};
+#[cfg(any(feature = "fips204", feature = "libcrux-ml-dsa"))]
+use crate::array;
 
 pub const PUBLIC_KEY_BYTES: usize = 1952;
 pub const PRIVATE_KEY_BYTES: usize = 4032;
@@ -22,12 +23,21 @@ pub trait MlDsa65: Sync {
 }
 
 pub fn candidates() -> Vec<Box<dyn MlDsa65>> {
-    vec![Box::new(RustCrypto), Box::new(Fips204), Box::new(Libcrux)]
+    vec![
+        #[cfg(feature = "ml-dsa")]
+        (Box::new(RustCrypto) as Box<dyn MlDsa65>),
+        #[cfg(feature = "fips204")]
+        (Box::new(Fips204) as Box<dyn MlDsa65>),
+        #[cfg(feature = "libcrux-ml-dsa")]
+        (Box::new(Libcrux) as Box<dyn MlDsa65>),
+    ]
 }
 
 /// `ml-dsa` from RustCrypto.
+#[cfg(feature = "ml-dsa")]
 pub struct RustCrypto;
 
+#[cfg(feature = "ml-dsa")]
 #[allow(deprecated)]
 impl MlDsa65 for RustCrypto {
     fn name(&self) -> &'static str {
@@ -73,8 +83,10 @@ impl MlDsa65 for RustCrypto {
 }
 
 /// `fips204` from IntegrityChain.
+#[cfg(feature = "fips204")]
 pub struct Fips204;
 
+#[cfg(feature = "fips204")]
 #[allow(deprecated)]
 impl MlDsa65 for Fips204 {
     fn name(&self) -> &'static str {
@@ -107,7 +119,7 @@ impl MlDsa65 for Fips204 {
     fn sign_internal(&self, sk: &[u8], msg: &[u8], rnd: &[u8; 32]) -> Option<Vec<u8>> {
         use fips204::traits::SerDes;
         let key = fips204::ml_dsa_65::PrivateKey::try_from_bytes(array(sk)?).ok()?;
-        key.sign_internal(&mut FixedRng::new(rnd), msg, true)
+        key.sign_internal(&mut crate::FixedRng::new(rnd), msg, true)
             .ok()
             .map(|s| s.to_vec())
     }
@@ -125,8 +137,10 @@ impl MlDsa65 for Fips204 {
 }
 
 /// `libcrux-ml-dsa` from Cryspen, portable implementation.
+#[cfg(feature = "libcrux-ml-dsa")]
 pub struct Libcrux;
 
+#[cfg(feature = "libcrux-ml-dsa")]
 impl MlDsa65 for Libcrux {
     fn name(&self) -> &'static str {
         "libcrux-ml-dsa"

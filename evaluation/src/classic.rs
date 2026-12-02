@@ -1,6 +1,7 @@
 //! Classical and symmetric primitives. Each has a single candidate.
 
 /// ECDSA on P-256 with SHA-256 from `p256`. The signature is DER encoded.
+#[cfg(feature = "ecdsa")]
 pub fn ecdsa_p256_verify(public_key: &[u8], msg: &[u8], der: &[u8]) -> bool {
     use p256::ecdsa::signature::Verifier;
     let Ok(key) = p256::ecdsa::VerifyingKey::from_sec1_bytes(public_key) else {
@@ -14,6 +15,7 @@ pub fn ecdsa_p256_verify(public_key: &[u8], msg: &[u8], der: &[u8]) -> bool {
 
 /// ECDSA signature on P-256 with SHA-256 and RFC 6979 nonces. Returns the DER encoding and the
 /// uncompressed public key, or `None` if the scalar is not a valid private key.
+#[cfg(feature = "ecdsa")]
 pub fn ecdsa_p256_sign(private_key: &[u8; 32], msg: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     use p256::ecdsa::signature::Signer;
     let key = p256::ecdsa::SigningKey::from_slice(private_key).ok()?;
@@ -23,6 +25,7 @@ pub fn ecdsa_p256_sign(private_key: &[u8; 32], msg: &[u8]) -> Option<(Vec<u8>, V
 }
 
 /// HKDF with SHA-512 from `hkdf`. Returns `None` if the output length is not allowed.
+#[cfg(feature = "symmetric")]
 pub fn hkdf_sha512(ikm: &[u8], salt: &[u8], info: &[u8], length: usize) -> Option<Vec<u8>> {
     let mut okm = vec![0u8; length];
     hkdf::Hkdf::<sha2::Sha512>::new(Some(salt), ikm)
@@ -32,6 +35,7 @@ pub fn hkdf_sha512(ikm: &[u8], salt: &[u8], info: &[u8], length: usize) -> Optio
 }
 
 /// AES-256-GCM encryption with a 96 bit nonce from `aes-gcm`. Returns the ciphertext with the tag.
+#[cfg(feature = "symmetric")]
 pub fn aes256_gcm_encrypt(key: &[u8; 32], nonce: &[u8; 12], aad: &[u8], msg: &[u8]) -> Vec<u8> {
     use aes_gcm::aead::{Aead, KeyInit, Payload};
     let cipher = aes_gcm::Aes256Gcm::new(key.into());
@@ -41,6 +45,7 @@ pub fn aes256_gcm_encrypt(key: &[u8; 32], nonce: &[u8; 12], aad: &[u8], msg: &[u
 }
 
 /// AES-256-GCM decryption. Returns `None` if the tag does not verify.
+#[cfg(feature = "symmetric")]
 pub fn aes256_gcm_decrypt(key: &[u8; 32], nonce: &[u8; 12], aad: &[u8], ct: &[u8]) -> Option<Vec<u8>> {
     use aes_gcm::aead::{Aead, KeyInit, Payload};
     let cipher = aes_gcm::Aes256Gcm::new(key.into());
@@ -48,6 +53,7 @@ pub fn aes256_gcm_decrypt(key: &[u8; 32], nonce: &[u8; 12], aad: &[u8], ct: &[u8
 }
 
 /// Inputs and parameters of Argon2id as named in RFC 9106.
+#[cfg(feature = "symmetric")]
 pub struct Argon2Input<'a> {
     pub password: &'a [u8],
     pub salt: &'a [u8],
@@ -60,6 +66,7 @@ pub struct Argon2Input<'a> {
 }
 
 /// Argon2id from `argon2`, version 0x13.
+#[cfg(feature = "symmetric")]
 pub fn argon2id(input: &Argon2Input) -> Option<Vec<u8>> {
     let params = argon2::ParamsBuilder::new()
         .m_cost(input.memory_kib)

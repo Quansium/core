@@ -1,5 +1,6 @@
 //! SLH-DSA-SHA2-192s candidates (FIPS 205).
 
+#[cfg(feature = "fips205")]
 use crate::{FixedRng, array};
 
 pub const N: usize = 24;
@@ -24,16 +25,26 @@ pub trait SlhDsa192s: Sync {
 }
 
 pub fn candidates() -> Vec<Box<dyn SlhDsa192s>> {
-    vec![Box::new(RustCrypto), Box::new(Fips205)]
+    vec![
+        #[cfg(feature = "slh-dsa")]
+        (Box::new(RustCrypto) as Box<dyn SlhDsa192s>),
+        #[cfg(feature = "fips205")]
+        (Box::new(Fips205) as Box<dyn SlhDsa192s>),
+    ]
 }
 
+#[cfg(feature = "slh-dsa")]
 type RcSigningKey = slh_dsa::SigningKey<slh_dsa::Sha2_192s>;
+#[cfg(feature = "slh-dsa")]
 type RcVerifyingKey = slh_dsa::VerifyingKey<slh_dsa::Sha2_192s>;
+#[cfg(feature = "slh-dsa")]
 type RcSignature = slh_dsa::Signature<slh_dsa::Sha2_192s>;
 
 /// `slh-dsa` from RustCrypto.
+#[cfg(feature = "slh-dsa")]
 pub struct RustCrypto;
 
+#[cfg(feature = "slh-dsa")]
 impl RustCrypto {
     fn signing_key(sk: &[u8]) -> Option<RcSigningKey> {
         (sk.len() == PRIVATE_KEY_BYTES).then_some(())?;
@@ -49,6 +60,7 @@ impl RustCrypto {
     }
 }
 
+#[cfg(feature = "slh-dsa")]
 impl SlhDsa192s for RustCrypto {
     fn name(&self) -> &'static str {
         "slh-dsa"
@@ -92,8 +104,10 @@ impl SlhDsa192s for RustCrypto {
 }
 
 /// `fips205` from IntegrityChain.
+#[cfg(feature = "fips205")]
 pub struct Fips205;
 
+#[cfg(feature = "fips205")]
 #[allow(deprecated)]
 impl SlhDsa192s for Fips205 {
     fn name(&self) -> &'static str {

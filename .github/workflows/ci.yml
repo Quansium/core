@@ -39,3 +39,37 @@ jobs:
         run: cargo run --locked --release --bin differential "$RUNNER_TEMP/differential.json"
       - name: Compare with recorded differential results
         run: diff results/differential.json "$RUNNER_TEMP/differential.json"
+      - name: Repeat with the portable libcrux implementation
+        env:
+          LIBCRUX_DISABLE_SIMD256: "1"
+          CARGO_TARGET_DIR: target/portable
+        run: |
+          cargo run --locked --release --bin correctness "$RUNNER_TEMP/correctness-portable.json"
+          diff results/correctness.json "$RUNNER_TEMP/correctness-portable.json"
+          cargo run --locked --release --bin differential "$RUNNER_TEMP/differential-portable.json"
+          diff results/differential.json "$RUNNER_TEMP/differential-portable.json"
+
+  wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: evaluation/wasm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --locked --release --target wasm32-unknown-unknown --features ml-dsa,fips204,libcrux-ml-dsa,slh-dsa,fips205,ml-kem,fips203,libcrux-ml-kem,symmetric -- -D warnings
+      - name: Fetch vectors
+        run: python3 ../vectors/fetch.py
+      - name: Build modules
+        run: ./build.sh
+      - name: Compare sizes with recorded results
+        run: git diff --exit-code ../results/wasm-sizes.json
+      - name: Check modules against known answers
+        run: node bench.mjs 2000

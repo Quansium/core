@@ -9,4 +9,4 @@ __pycache__/
 target/
 node_modules/
 evaluation/vectors/cache/
-evaluation/results/raw/
+evaluation/wasm/artifacts/

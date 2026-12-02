@@ -1,5 +1,6 @@
 //! ML-KEM-768 candidates (FIPS 203).
 
+#[cfg(any(feature = "fips203", feature = "libcrux-ml-kem"))]
 use crate::array;
 
 pub const ENCAPSULATION_KEY_BYTES: usize = 1184;
@@ -19,12 +20,21 @@ pub trait MlKem768: Sync {
 }
 
 pub fn candidates() -> Vec<Box<dyn MlKem768>> {
-    vec![Box::new(RustCrypto), Box::new(Fips203), Box::new(Libcrux)]
+    vec![
+        #[cfg(feature = "ml-kem")]
+        (Box::new(RustCrypto) as Box<dyn MlKem768>),
+        #[cfg(feature = "fips203")]
+        (Box::new(Fips203) as Box<dyn MlKem768>),
+        #[cfg(feature = "libcrux-ml-kem")]
+        (Box::new(Libcrux) as Box<dyn MlKem768>),
+    ]
 }
 
 /// `ml-kem` from RustCrypto.
+#[cfg(feature = "ml-kem")]
 pub struct RustCrypto;
 
+#[cfg(feature = "ml-kem")]
 #[allow(deprecated)]
 impl MlKem768 for RustCrypto {
     fn name(&self) -> &'static str {
@@ -58,8 +68,10 @@ impl MlKem768 for RustCrypto {
 }
 
 /// `fips203` from IntegrityChain.
+#[cfg(feature = "fips203")]
 pub struct Fips203;
 
+#[cfg(feature = "fips203")]
 impl MlKem768 for Fips203 {
     fn name(&self) -> &'static str {
         "fips203"
@@ -87,8 +99,10 @@ impl MlKem768 for Fips203 {
 }
 
 /// `libcrux-ml-kem` from Cryspen, portable implementation.
+#[cfg(feature = "libcrux-ml-kem")]
 pub struct Libcrux;
 
+#[cfg(feature = "libcrux-ml-kem")]
 impl MlKem768 for Libcrux {
     fn name(&self) -> &'static str {
         "libcrux-ml-kem"

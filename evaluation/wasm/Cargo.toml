@@ -1,0 +1,31 @@
+[package]
+name = "quansium-evaluation-wasm"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "WebAssembly builds of single candidates for size, speed and timing measurements"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+ml-dsa = ["quansium-evaluation/ml-dsa"]
+fips204 = ["quansium-evaluation/fips204"]
+libcrux-ml-dsa = ["quansium-evaluation/libcrux-ml-dsa"]
+slh-dsa = ["quansium-evaluation/slh-dsa"]
+fips205 = ["quansium-evaluation/fips205"]
+ml-kem = ["quansium-evaluation/ml-kem"]
+fips203 = ["quansium-evaluation/fips203"]
+libcrux-ml-kem = ["quansium-evaluation/libcrux-ml-kem"]
+symmetric = ["quansium-evaluation/symmetric"]
+
+[dependencies]
+quansium-evaluation = { path = "..", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

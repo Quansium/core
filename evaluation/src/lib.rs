@@ -5,19 +5,25 @@
 //! every candidate. Adapters reject inputs of the wrong length before calling a
 //! library, because the libraries take fixed-size arrays.
 
+#[cfg(any(feature = "ecdsa", feature = "symmetric"))]
 pub mod classic;
 pub mod mldsa;
 pub mod mlkem;
 pub mod slhdsa;
+#[cfg(feature = "vectors")]
+pub mod timing;
+#[cfg(feature = "vectors")]
 pub mod vectors;
 
 /// Random number generator that returns a fixed byte string, used to pass the
 /// randomness of a test vector to libraries that only accept a generator.
+#[cfg(any(feature = "fips204", feature = "fips205"))]
 pub struct FixedRng {
     data: Vec<u8>,
     position: usize,
 }
 
+#[cfg(any(feature = "fips204", feature = "fips205"))]
 impl FixedRng {
     pub fn new(data: &[u8]) -> Self {
         Self {
@@ -34,6 +40,7 @@ impl FixedRng {
     }
 }
 
+#[cfg(any(feature = "fips204", feature = "fips205"))]
 macro_rules! fixed_rng_for {
     ($krate:ident) => {
         impl $krate::RngCore for FixedRng {
@@ -64,10 +71,16 @@ macro_rules! fixed_rng_for {
 }
 
 // fips204 and fips205 use the same version of rand_core, so one implementation serves both.
+#[cfg(feature = "fips204")]
 pub(crate) mod rng {
     pub use fips204::{CryptoRng, RngCore, RngError};
 }
+#[cfg(all(feature = "fips205", not(feature = "fips204")))]
+pub(crate) mod rng {
+    pub use fips205::{CryptoRng, RngCore, RngError};
+}
 
+#[cfg(any(feature = "fips204", feature = "fips205"))]
 fixed_rng_for!(rng);
 
 /// Converts a slice into an array, or returns `None` if the length differs.

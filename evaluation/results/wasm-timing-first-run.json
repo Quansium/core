@@ -1,0 +1,24 @@
+{
+  "note": "Timing results of the first run of wasm/bench.mjs with 200000 samples, before the measurement of signing was changed to use 256 messages. The timing tests were the same as in wasm-bench.json.",
+  "engine": "Node.js v24.16.0, V8 13.6.233.17-node.49",
+  "modules": {
+    "ml-kem": {
+      "control_one_pool": { "max_t": 2.41, "median_ns": [172700, 172700] },
+      "control_two_valid_pools": { "max_t": 2.01, "median_ns": [172500, 172500] },
+      "valid_or_random_ciphertext": { "max_t": 1.46, "median_ns": [172500, 172500] },
+      "fixed_or_random_secret": { "max_t": 4.49, "median_ns": [172500, 172500] }
+    },
+    "fips203": {
+      "control_one_pool": { "max_t": 3.45, "median_ns": [90600, 90600] },
+      "control_two_valid_pools": { "max_t": 0.85, "median_ns": [91100, 91100] },
+      "valid_or_random_ciphertext": { "max_t": 2.99, "median_ns": [91100, 91100] },
+      "fixed_or_random_secret": { "max_t": 2.0, "median_ns": [91000, 91000] }
+    },
+    "libcrux-ml-kem": {
+      "control_one_pool": { "max_t": 1.59, "median_ns": [62400, 62400] },
+      "control_two_valid_pools": { "max_t": 6.29, "median_ns": [62400, 62400] },
+      "valid_or_random_ciphertext": { "max_t": 5.19, "median_ns": [62400, 62400] },
+      "fixed_or_random_secret": { "max_t": 20.89, "median_ns": [62400, 62400] }
+    }
+  }
+}

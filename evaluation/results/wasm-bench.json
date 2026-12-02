@@ -1,0 +1,187 @@
+{
+  "engine": "Node.js v24.16.0, V8 13.6.233.17-node.49",
+  "modules": {
+    "ml-dsa": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 1116100,
+        "sign": 2763700,
+        "verify": 585600
+      }
+    },
+    "fips204": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 319200,
+        "sign": 564900,
+        "verify": 180600
+      }
+    },
+    "libcrux-ml-dsa": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 121000,
+        "sign": 397300,
+        "verify": 124600
+      }
+    },
+    "ml-kem": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 103900,
+        "encaps": 125900,
+        "decaps": 171800
+      },
+      "timing": {
+        "control_one_pool": {
+          "samples": 200000,
+          "max_t": 1.86,
+          "median_ns": [
+            171800,
+            171800
+          ],
+          "leak_suspected": false
+        },
+        "control_two_valid_pools": {
+          "samples": 200000,
+          "max_t": 2.27,
+          "median_ns": [
+            171700,
+            171700
+          ],
+          "leak_suspected": false
+        },
+        "valid_or_random_ciphertext": {
+          "samples": 200000,
+          "max_t": 1.37,
+          "median_ns": [
+            171700,
+            171800
+          ],
+          "leak_suspected": false
+        },
+        "fixed_or_random_secret": {
+          "samples": 200000,
+          "max_t": 1.52,
+          "median_ns": [
+            171800,
+            171800
+          ],
+          "leak_suspected": false
+        }
+      }
+    },
+    "fips203": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 55400,
+        "encaps": 66300,
+        "decaps": 91100
+      },
+      "timing": {
+        "control_one_pool": {
+          "samples": 200000,
+          "max_t": 2.33,
+          "median_ns": [
+            90400,
+            90400
+          ],
+          "leak_suspected": false
+        },
+        "control_two_valid_pools": {
+          "samples": 200000,
+          "max_t": 0.97,
+          "median_ns": [
+            90700,
+            90700
+          ],
+          "leak_suspected": false
+        },
+        "valid_or_random_ciphertext": {
+          "samples": 200000,
+          "max_t": 3.56,
+          "median_ns": [
+            91200,
+            91200
+          ],
+          "leak_suspected": false
+        },
+        "fixed_or_random_secret": {
+          "samples": 200000,
+          "max_t": 1.89,
+          "median_ns": [
+            90200,
+            90200
+          ],
+          "leak_suspected": false
+        }
+      }
+    },
+    "libcrux-ml-kem": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 38600,
+        "encaps": 48200,
+        "decaps": 62300
+      },
+      "timing": {
+        "control_one_pool": {
+          "samples": 200000,
+          "max_t": 2.28,
+          "median_ns": [
+            62400,
+            62400
+          ],
+          "leak_suspected": false
+        },
+        "control_two_valid_pools": {
+          "samples": 200000,
+          "max_t": 2.33,
+          "median_ns": [
+            62400,
+            62400
+          ],
+          "leak_suspected": false
+        },
+        "valid_or_random_ciphertext": {
+          "samples": 200000,
+          "max_t": 0.93,
+          "median_ns": [
+            62400,
+            62400
+          ],
+          "leak_suspected": false
+        },
+        "fixed_or_random_secret": {
+          "samples": 200000,
+          "max_t": 2.4,
+          "median_ns": [
+            62300,
+            62300
+          ],
+          "leak_suspected": false
+        }
+      }
+    },
+    "slh-dsa": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "sign": 1081025200,
+        "verify": 845200
+      }
+    },
+    "fips205": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "sign": 2078136900,
+        "verify": 1512100
+      }
+    },
+    "symmetric": {
+      "vault_key_works": true,
+      "median_ns": {
+        "argon2id_64mib_3_passes_4_lanes": 144704300
+      }
+    }
+  }
+}

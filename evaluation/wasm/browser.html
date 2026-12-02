@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebAssembly benchmark</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem auto; max-width: 56rem; padding: 0 1rem; }
+  pre { white-space: pre-wrap; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>WebAssembly benchmark</h1>
+<p>Runs the known answer checks and the speed measurements of <code>suite.mjs</code> in a worker. Serve the evaluation directory with <code>node serve.mjs</code> and keep this page in the foreground until it finishes.</p>
+<p><button id="start" type="button">Run</button> <a id="save" download="wasm-browser.json" hidden>Save results</a></p>
+<p id="status">Ready</p>
+<pre id="result"></pre>
+<script type="module">
+  import { failures } from './suite.mjs';
+
+  const start = document.getElementById('start');
+  const save = document.getElementById('save');
+  const status = document.getElementById('status');
+  const result = document.getElementById('result');
+
+  start.addEventListener('click', () => {
+    start.disabled = true;
+    status.textContent = 'Running';
+    const worker = new Worker('worker.mjs', { type: 'module' });
+    worker.onerror = (event) => {
+      status.textContent = `Failed: ${event.message || 'the worker could not be loaded'}`;
+    };
+    worker.onmessage = ({ data }) => {
+      if (data.progress) status.textContent = `Running, finished ${data.progress}`;
+      if (data.error) status.textContent = `Failed: ${data.error}`;
+      if (data.results) {
+        const text = JSON.stringify(data.results, null, 2) + '\n';
+        result.textContent = text;
+        save.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        save.hidden = false;
+        const failed = failures(data.results);
+        status.textContent = failed.length ? `Failed: ${failed.join(', ')}` : 'Done';
+      }
+    };
+  });
+</script>
+</body>
+</html>

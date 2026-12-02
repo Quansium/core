@@ -1,0 +1,540 @@
+{
+  "suites": {
+    "AES-256-GCM Wycheproof, 96 bit nonce": {
+      "aes-gcm": {
+        "passed": 66,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 250,
+        "failures": []
+      }
+    },
+    "Argon2id RFC 9106 vector": {
+      "argon2": {
+        "passed": 1,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "Composite RFC 10073 vectors": {
+      "fips204": {
+        "passed": 4,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 4,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-dsa": {
+        "passed": 4,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ECDSA P-256 SHA-256 Wycheproof verify": {
+      "p256": {
+        "passed": 484,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "HKDF-SHA-512 Wycheproof": {
+      "hkdf": {
+        "passed": 83,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-DSA-65 ACVP keyGen": {
+      "fips204": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-dsa": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-DSA-65 ACVP sigGen external pure": {
+      "fips204": {
+        "passed": 30,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 30,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-dsa": {
+        "passed": 30,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-DSA-65 ACVP sigGen internal": {
+      "fips204": {
+        "passed": 30,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 30,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-dsa": {
+        "passed": 30,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-DSA-65 ACVP sigVer external pure": {
+      "fips204": {
+        "passed": 15,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 15,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-dsa": {
+        "passed": 15,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-DSA-65 ACVP sigVer internal": {
+      "fips204": {
+        "passed": 15,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 15,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-dsa": {
+        "passed": 15,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-DSA-65 Wycheproof sign from private key": {
+      "fips204": {
+        "passed": 68,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 10,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 66,
+        "failed": 2,
+        "panicked": 0,
+        "skipped": 10,
+        "failures": [
+          "tcId 56",
+          "tcId 57"
+        ]
+      },
+      "ml-dsa": {
+        "passed": 66,
+        "failed": 0,
+        "panicked": 2,
+        "skipped": 10,
+        "failures": [
+          "tcId 56 (panic)",
+          "tcId 57 (panic)"
+        ]
+      }
+    },
+    "ML-DSA-65 Wycheproof sign from seed": {
+      "fips204": {
+        "passed": 88,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 17,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 88,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 17,
+        "failures": []
+      },
+      "ml-dsa": {
+        "passed": 88,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 17,
+        "failures": []
+      }
+    },
+    "ML-DSA-65 Wycheproof verify": {
+      "fips204": {
+        "passed": 210,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-dsa": {
+        "passed": 210,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-dsa": {
+        "passed": 210,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 ACVP decapsulation": {
+      "fips203": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 ACVP decapsulationKeyCheck": {
+      "fips203": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 ACVP encapsulation": {
+      "fips203": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 ACVP encapsulationKeyCheck": {
+      "fips203": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 ACVP keyGen": {
+      "fips203": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 25,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 Wycheproof decapsulation": {
+      "fips203": {
+        "passed": 201,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 201,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 201,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 Wycheproof encapsulation": {
+      "fips203": {
+        "passed": 265,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 265,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 265,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 Wycheproof expanded key decapsulation": {
+      "fips203": {
+        "passed": 9,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 9,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 9,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "ML-KEM-768 Wycheproof keyGen": {
+      "fips203": {
+        "passed": 100,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "libcrux-ml-kem": {
+        "passed": 100,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "ml-kem": {
+        "passed": 100,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "SLH-DSA-SHA2-192s ACVP keyGen": {
+      "fips205": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "slh-dsa": {
+        "passed": 10,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "SLH-DSA-SHA2-192s ACVP sigGen external pure": {
+      "fips205": {
+        "passed": 14,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "slh-dsa": {
+        "passed": 14,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "SLH-DSA-SHA2-192s ACVP sigGen internal": {
+      "fips205": {
+        "passed": 14,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "slh-dsa": {
+        "passed": 14,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "SLH-DSA-SHA2-192s ACVP sigVer external pure": {
+      "fips205": {
+        "passed": 14,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "slh-dsa": {
+        "passed": 14,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    "SLH-DSA-SHA2-192s ACVP sigVer internal": {
+      "fips205": {
+        "passed": 14,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "slh-dsa": {
+        "passed": 14,
+        "failed": 0,
+        "panicked": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    }
+  }
+}

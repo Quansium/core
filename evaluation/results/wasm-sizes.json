@@ -1,0 +1,38 @@
+{
+  "fips203": {
+    "bytes": 79715,
+    "gzip_bytes": 25497
+  },
+  "fips204": {
+    "bytes": 229319,
+    "gzip_bytes": 44291
+  },
+  "fips205": {
+    "bytes": 116914,
+    "gzip_bytes": 37828
+  },
+  "libcrux-ml-dsa": {
+    "bytes": 284653,
+    "gzip_bytes": 74976
+  },
+  "libcrux-ml-kem": {
+    "bytes": 185316,
+    "gzip_bytes": 50955
+  },
+  "ml-dsa": {
+    "bytes": 118102,
+    "gzip_bytes": 29986
+  },
+  "ml-kem": {
+    "bytes": 51413,
+    "gzip_bytes": 17891
+  },
+  "slh-dsa": {
+    "bytes": 72932,
+    "gzip_bytes": 25911
+  },
+  "symmetric": {
+    "bytes": 37111,
+    "gzip_bytes": 13758
+  }
+}

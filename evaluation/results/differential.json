@@ -1,0 +1,144 @@
+{
+  "cases": {
+    "ML-DSA-65 key generation": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-DSA-65 signing": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-DSA-65 signing, context of 256 bytes": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-DSA-65 verification of valid signatures": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-DSA-65 verification, altered message": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-DSA-65 verification, one bit of the signature flipped": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-DSA-65 verification, random hint section": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-DSA-65 verification, random public key": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-DSA-65 verification, random signature": {
+      "comparisons": 300,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-KEM-768 decapsulation": {
+      "comparisons": 500,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-KEM-768 decapsulation, one bit of the ciphertext flipped": {
+      "comparisons": 500,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-KEM-768 decapsulation, one bit of the private key flipped": {
+      "comparisons": 500,
+      "disagreements": 10,
+      "panics": {},
+      "patterns": {
+        "ml-kem libcrux-ml-kem | fips203": 10
+      }
+    },
+    "ML-KEM-768 decapsulation, random ciphertext": {
+      "comparisons": 500,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-KEM-768 encapsulation": {
+      "comparisons": 500,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-KEM-768 encapsulation, one bit of the key flipped": {
+      "comparisons": 500,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-KEM-768 encapsulation, random key": {
+      "comparisons": 500,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "ML-KEM-768 key generation": {
+      "comparisons": 500,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "SLH-DSA-SHA2-192s key generation": {
+      "comparisons": 6,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "SLH-DSA-SHA2-192s signing": {
+      "comparisons": 6,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "SLH-DSA-SHA2-192s verification of valid signatures": {
+      "comparisons": 6,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "SLH-DSA-SHA2-192s verification, one bit of the signature flipped": {
+      "comparisons": 120,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "SLH-DSA-SHA2-192s verification, random public key": {
+      "comparisons": 6,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    },
+    "SLH-DSA-SHA2-192s verification, random signature": {
+      "comparisons": 6,
+      "disagreements": 0,
+      "panics": {},
+      "patterns": {}
+    }
+  }
+}

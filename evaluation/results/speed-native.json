@@ -1,0 +1,46 @@
+{
+  "ML-DSA-65 fips204": {
+    "keygen": 206662,
+    "sign": 415747,
+    "verify": 130415
+  },
+  "ML-DSA-65 libcrux-ml-dsa": {
+    "keygen": 48198,
+    "sign": 107959,
+    "verify": 51523
+  },
+  "ML-DSA-65 ml-dsa": {
+    "keygen": 400872,
+    "sign": 950420,
+    "verify": 199618
+  },
+  "ML-KEM-768 fips203": {
+    "decaps": 59100,
+    "encaps": 44424,
+    "keygen": 38684
+  },
+  "ML-KEM-768 libcrux-ml-kem": {
+    "decaps": 19305,
+    "encaps": 17496,
+    "keygen": 17955
+  },
+  "ML-KEM-768 ml-kem": {
+    "decaps": 99547,
+    "encaps": 72518,
+    "keygen": 59531
+  },
+  "SLH-DSA-SHA2-192s fips205": {
+    "keygen": 43689419,
+    "sign": 538512902,
+    "verify": 427438
+  },
+  "SLH-DSA-SHA2-192s slh-dsa": {
+    "keygen": 25819527,
+    "sign": 291868150,
+    "verify": 267524
+  },
+  "classic": {
+    "argon2id_64mib_3_passes_4_lanes": 115520372,
+    "ecdsa_p256_sign": 445338
+  }
+}

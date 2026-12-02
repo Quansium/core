@@ -1,0 +1,119 @@
+{
+  "build": "LIBCRUX_DISABLE_SIMD256=1",
+  "runs": [
+    {
+      "ML-KEM-768 decapsulation, fixed or random secret vector, libcrux-ml-kem": {
+        "samples": 1000000,
+        "max_t": 2.35,
+        "median_ns": [
+          36159,
+          36159
+        ],
+        "leak_suspected": false
+      },
+      "ML-KEM-768 decapsulation, two fixed secret vectors, libcrux-ml-kem": {
+        "samples": 1000000,
+        "max_t": 4.27,
+        "median_ns": [
+          34165,
+          34165
+        ],
+        "leak_suspected": false
+      },
+      "AES-256-GCM decryption of 1 kB, first or last tag byte wrong, aes-gcm": {
+        "samples": 1000000,
+        "max_t": 22.95,
+        "median_ns": [
+          339,
+          339
+        ],
+        "leak_suspected": true
+      },
+      "AES-256-GCM decryption of 1 kB, control with the first tag byte wrong in both, aes-gcm": {
+        "samples": 1000000,
+        "max_t": 1.34,
+        "median_ns": [
+          330,
+          330
+        ],
+        "leak_suspected": false
+      }
+    },
+    {
+      "ML-KEM-768 decapsulation, fixed or random secret vector, libcrux-ml-kem": {
+        "samples": 1000000,
+        "max_t": 3.5,
+        "median_ns": [
+          34055,
+          34055
+        ],
+        "leak_suspected": false
+      },
+      "ML-KEM-768 decapsulation, two fixed secret vectors, libcrux-ml-kem": {
+        "samples": 1000000,
+        "max_t": 11.8,
+        "median_ns": [
+          34119,
+          34772
+        ],
+        "leak_suspected": true
+      },
+      "AES-256-GCM decryption of 1 kB, first or last tag byte wrong, aes-gcm": {
+        "samples": 1000000,
+        "max_t": 12.24,
+        "median_ns": [
+          339,
+          339
+        ],
+        "leak_suspected": true
+      },
+      "AES-256-GCM decryption of 1 kB, control with the first tag byte wrong in both, aes-gcm": {
+        "samples": 1000000,
+        "max_t": 1.98,
+        "median_ns": [
+          330,
+          330
+        ],
+        "leak_suspected": false
+      }
+    },
+    {
+      "ML-KEM-768 decapsulation, fixed or random secret vector, libcrux-ml-kem": {
+        "samples": 1000000,
+        "max_t": 14.85,
+        "median_ns": [
+          34018,
+          34321
+        ],
+        "leak_suspected": true
+      },
+      "ML-KEM-768 decapsulation, two fixed secret vectors, libcrux-ml-kem": {
+        "samples": 1000000,
+        "max_t": 9.29,
+        "median_ns": [
+          34220,
+          34257
+        ],
+        "leak_suspected": true
+      },
+      "AES-256-GCM decryption of 1 kB, first or last tag byte wrong, aes-gcm": {
+        "samples": 1000000,
+        "max_t": 0.71,
+        "median_ns": [
+          371,
+          371
+        ],
+        "leak_suspected": false
+      },
+      "AES-256-GCM decryption of 1 kB, control with the first tag byte wrong in both, aes-gcm": {
+        "samples": 1000000,
+        "max_t": 1.07,
+        "median_ns": [
+          360,
+          360
+        ],
+        "leak_suspected": false
+      }
+    }
+  ]
+}

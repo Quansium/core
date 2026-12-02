@@ -79,34 +79,36 @@ These values are not reproducible between runs of the same test, so they cannot 
 
 ### Speed
 
-Medians in microseconds. Native values come from `src/bin/speed.rs`, WebAssembly values from `wasm/bench.mjs` in Node.js 24 with V8 13.6, on the same machine. Signing uses the same key and 256 different messages of 256 bytes in both, because the number of attempts of ML-DSA signing depends on the message.
+Medians in microseconds, all on the same machine. Native values come from `src/bin/speed.rs`. WebAssembly values come from `wasm/bench.mjs` in Node.js 24 with V8 13.6, and from `wasm/browser.html` in Chromium 156 on Windows 11. Signing uses the same key and 256 different messages of 256 bytes in all of them, because the number of attempts of ML-DSA signing depends on the message.
 
-| Operation | Candidate | Native | Native, portable libcrux | WebAssembly |
-| --- | --- | --- | --- | --- |
-| ML-DSA-65 key generation | `ml-dsa` | 401 | 371 | 1,116 |
-| | `fips204` | 207 | 207 | 319 |
-| | `libcrux-ml-dsa` | 48 | 96 | 121 |
-| ML-DSA-65 signing | `ml-dsa` | 950 | 944 | 2,764 |
-| | `fips204` | 416 | 413 | 565 |
-| | `libcrux-ml-dsa` | 108 | 316 | 397 |
-| ML-DSA-65 verification | `ml-dsa` | 200 | 198 | 586 |
-| | `fips204` | 130 | 133 | 181 |
-| | `libcrux-ml-dsa` | 52 | 98 | 125 |
-| ML-KEM-768 decapsulation | `ml-kem` | 100 | 100 | 172 |
-| | `fips203` | 59 | 59 | 91 |
-| | `libcrux-ml-kem` | 19 | 34 | 62 |
-| SLH-DSA-SHA2-192s signing | `slh-dsa` | 291,868 | 301,262 | 1,081,025 |
-| | `fips205` | 538,513 | 567,791 | 2,078,137 |
-| SLH-DSA-SHA2-192s verification | `slh-dsa` | 268 | 263 | 845 |
-| | `fips205` | 427 | 454 | 1,512 |
-| Argon2id, 64 MiB, 3 passes, 4 lanes | `argon2` | 115,520 | 120,968 | 144,704 |
-| ECDSA P-256 signing | `p256` | 445 | 469 | Not built |
+| Operation | Candidate | Native | Native, portable libcrux | Node.js | Chromium |
+| --- | --- | --- | --- | --- | --- |
+| ML-DSA-65 key generation | `ml-dsa` | 401 | 371 | 1,116 | 1,170 |
+| | `fips204` | 207 | 207 | 319 | 288 |
+| | `libcrux-ml-dsa` | 48 | 96 | 121 | 118 |
+| ML-DSA-65 signing | `ml-dsa` | 950 | 944 | 2,764 | 2,910 |
+| | `fips204` | 416 | 413 | 565 | 575 |
+| | `libcrux-ml-dsa` | 108 | 316 | 397 | 400 |
+| ML-DSA-65 verification | `ml-dsa` | 200 | 198 | 586 | 608 |
+| | `fips204` | 130 | 133 | 181 | 173 |
+| | `libcrux-ml-dsa` | 52 | 98 | 125 | 122 |
+| ML-KEM-768 decapsulation | `ml-kem` | 100 | 100 | 172 | 173 |
+| | `fips203` | 59 | 59 | 91 | 92 |
+| | `libcrux-ml-kem` | 19 | 34 | 62 | 63 |
+| SLH-DSA-SHA2-192s signing | `slh-dsa` | 291,868 | 301,262 | 1,081,025 | 1,042,620 |
+| | `fips205` | 538,513 | 567,791 | 2,078,137 | 1,989,425 |
+| SLH-DSA-SHA2-192s verification | `slh-dsa` | 268 | 263 | 845 | 850 |
+| | `fips205` | 427 | 454 | 1,512 | 1,440 |
+| Argon2id, 64 MiB, 3 passes, 4 lanes | `argon2` | 115,520 | 120,968 | 144,704 | 147,895 |
+| ECDSA P-256 signing | `p256` | 445 | 469 | Not built | Not built |
 
 The columns for native runs come from separate builds, so values of candidates other than libcrux differ slightly between them.
 
+Browsers round `performance.now()`. The page is served with the headers for cross-origin isolation, which gives Chromium a resolution of 5 microseconds. Operations whose duration does not depend on the input are timed in batches of at least one millisecond. ML-DSA signing is timed call by call, so its values are rounded to 5 microseconds. The page was not visible during the run, which can lower its priority. All Chromium values are within 10 percent of the Node.js values. Firefox and Safari were not measured.
+
 ### WebAssembly
 
-`wasm/build.sh` builds one module per candidate for `wasm32-unknown-unknown` with `opt-level = 3`, link-time optimization and `panic = "abort"`. Each module contains key generation, signing or encapsulation, and verification or decapsulation. Every module reproduces the first NIST ACVP key generation vector and completes a round trip.
+`wasm/build.sh` builds one module per candidate for `wasm32-unknown-unknown` with `opt-level = 3`, link-time optimization and `panic = "abort"`. Each module contains key generation, signing or encapsulation, and verification or decapsulation. Every module reproduces the first NIST ACVP key generation vector and completes a round trip in Node.js and in Chromium. `wasm/suite.mjs` holds the checks and measurements for both.
 
 | Module | Bytes | Bytes with gzip |
 | --- | --- | --- |
@@ -136,6 +138,9 @@ cargo run --release --bin timing 1000000 results/timing-native.json
 cd wasm
 ./build.sh
 node bench.mjs 200000 ../results/wasm-bench.json
+node serve.mjs
 ```
+
+`serve.mjs` prints the address of `browser.html`. The page runs the checks and the speed measurements in a worker and offers the results as `wasm-browser.json`.
 
 For the portable libcrux implementation, set `LIBCRUX_DISABLE_SIMD256=1` and use a separate `CARGO_TARGET_DIR`. The timing program takes a filter as a third argument, for example `"secret vector"`.

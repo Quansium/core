@@ -1,0 +1,74 @@
+{
+  "engine": "Chromium 156.0.8078.100",
+  "cross_origin_isolated": true,
+  "modules": {
+    "ml-dsa": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 1170000,
+        "sign": 2910000,
+        "verify": 607500
+      }
+    },
+    "fips204": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 288333,
+        "sign": 575000,
+        "verify": 172500
+      }
+    },
+    "libcrux-ml-dsa": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 118000,
+        "sign": 400000,
+        "verify": 121875
+      }
+    },
+    "ml-kem": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 103500,
+        "encaps": 126875,
+        "decaps": 172500
+      }
+    },
+    "fips203": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 54706,
+        "encaps": 67500,
+        "decaps": 91875
+      }
+    },
+    "libcrux-ml-kem": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "keygen": 38800,
+        "encaps": 48500,
+        "decaps": 62917
+      }
+    },
+    "slh-dsa": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "sign": 1042620000,
+        "verify": 850000
+      }
+    },
+    "fips205": {
+      "known_answer_and_round_trip": true,
+      "median_ns": {
+        "sign": 1989425000,
+        "verify": 1440000
+      }
+    },
+    "symmetric": {
+      "vault_key_works": true,
+      "median_ns": {
+        "argon2id_64mib_3_passes_4_lanes": 147895000
+      }
+    }
+  }
+}

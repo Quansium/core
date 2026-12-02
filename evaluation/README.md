@@ -53,6 +53,18 @@ Quansium stores ML-DSA private keys as seeds, as set in decision 0024, so expand
 
 No candidate panicked. All results agree, with one difference: when a flipped bit gives a coefficient of at least q in an expanded ML-KEM private key, `fips203` rejects the key, while `ml-kem` and `libcrux-ml-kem` accept it. FIPS 203 decodes such a coefficient modulo q and requires only the hash check of the encapsulation key, so both behaviors meet the standard. This occurred in 10 of 500 cases.
 
+### FIPS 204 errata
+
+The [list of potential updates](https://csrc.nist.gov/files/pubs/fips/204/final/docs/fips-204-potential-updates.xlsx) of FIPS 204, last updated on 31 July 2026, raises the minimum limit of signing attempts in Table 3 from 814 to 821. The other entries correct wording and notation and do not change results.
+
+| Candidate | Limit of signing attempts for ML-DSA-65 |
+| --- | --- |
+| `ml-dsa` | 13,107, the end of the 16 bit nonce range |
+| `fips204` | 814 |
+| `libcrux-ml-dsa` | 814 |
+
+With 814 attempts, signing with a valid key fails with a probability of about 2^-254 instead of about 2^-256. A failure returns an error and does not produce an invalid signature.
+
 ### Timing tests
 
 `src/timing.rs` and `wasm/bench.mjs` follow dudect: two classes of inputs are measured in a random interleaved order, and Welch's t-test compares them on the full sample and on samples cropped at five percentiles. The largest absolute t above 4.5 marks a suspected dependence. Before each measurement the input is copied into the same buffer, because inputs at different addresses produced large t values in early runs that had nothing to do with the code under test.

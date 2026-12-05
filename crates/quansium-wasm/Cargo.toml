@@ -1,0 +1,15 @@
+[package]
+name = "quansium-wasm"
+description = "WebAssembly exports of Quansium Core for the TypeScript package"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true

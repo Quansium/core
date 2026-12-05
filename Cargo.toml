@@ -1,0 +1,31 @@
+[workspace]
+members = ["crates/quansium-verify", "crates/quansium-core", "crates/quansium-wasm"]
+# The evaluation of phase 1 keeps its own lock file and toolchain.
+exclude = ["evaluation", "evaluation/wasm"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+repository = "https://github.com/Quansium/core"
+
+[workspace.lints.clippy]
+# Untrusted input must not cause a panic (CORE-105). Tests may use these, see clippy.toml.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

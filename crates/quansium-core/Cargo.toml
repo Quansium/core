@@ -1,0 +1,14 @@
+[package]
+name = "quansium-core"
+description = "Key derivation, phrases, vault, sessions and signing of Quansium"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+std = []
+
+[lints]
+workspace = true

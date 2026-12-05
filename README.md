@@ -2,7 +2,7 @@
 
 Cryptographic engine and SDK of [Quansium](https://github.com/Quansium), a post-quantum security project built for Elysium.
 
-The engine is built in phase 2, as described in the [design of Core](https://github.com/Quansium/docs/blob/main/architecture/core.md). The crates are in development and have no public interface yet. The evaluation of cryptographic libraries from phase 1 stays in this repository, as set in [decision 0030](https://github.com/Quansium/docs/blob/main/decisions/0030-library-evaluation.md).
+The engine is built in phase 2, as described in the [design of Core](https://github.com/Quansium/docs/blob/main/architecture/core.md). The crates are in development, and their interfaces can change in every release before 1.0. The evaluation of cryptographic libraries from phase 1 stays in this repository, as set in [decision 0030](https://github.com/Quansium/docs/blob/main/decisions/0030-library-evaluation.md).
 
 ## Contents
 

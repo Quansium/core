@@ -239,6 +239,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hkdf"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018"
+dependencies = [
+ "hmac",
+]
+
+[[package]]
 name = "hmac"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -332,6 +341,16 @@ dependencies = [
 [[package]]
 name = "quansium-core"
 version = "0.0.0"
+dependencies = [
+ "crypto-bigint",
+ "fips204",
+ "fips205",
+ "hkdf",
+ "p256",
+ "quansium-verify",
+ "sha2 0.11.3",
+ "zeroize",
+]
 
 [[package]]
 name = "quansium-verify"

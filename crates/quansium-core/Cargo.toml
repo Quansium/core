@@ -7,8 +7,18 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[dependencies]
+crypto-bigint.workspace = true
+fips204.workspace = true
+fips205.workspace = true
+hkdf.workspace = true
+p256.workspace = true
+quansium-verify.workspace = true
+sha2.workspace = true
+zeroize.workspace = true
+
 [features]
-std = []
+std = ["quansium-verify/std"]
 
 [lints]
 workspace = true

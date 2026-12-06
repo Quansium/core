@@ -40,13 +40,7 @@ impl Context {
     /// the `sender` of its user operations.
     #[must_use]
     pub fn new(purpose: Purpose, chain_id: u64, account: &Address) -> Self {
-        let chain = chain_id.to_be_bytes();
-        let mut out = [0u8; Self::LEN];
-        let parts = purpose.label().iter().chain(&chain).chain(account.as_bytes());
-        for (dst, src) in out.iter_mut().zip(parts) {
-            *dst = *src;
-        }
-        Self(out)
+        Self(encode(purpose.label(), chain_id, account))
     }
 
     /// Returns the bytes of the context.
@@ -54,6 +48,18 @@ impl Context {
     pub const fn as_bytes(&self) -> &[u8; Self::LEN] {
         &self.0
     }
+}
+
+/// Encodes `label || u64(chain ID) || account`, the layout of the context of account signatures and of
+/// recovery requests.
+pub(crate) fn encode(label: &[u8; labels::LEN], chain_id: u64, account: &Address) -> [u8; Context::LEN] {
+    let chain = chain_id.to_be_bytes();
+    let mut out = [0u8; Context::LEN];
+    let parts = label.iter().chain(&chain).chain(account.as_bytes());
+    for (dst, src) in out.iter_mut().zip(parts) {
+        *dst = *src;
+    }
+    out
 }
 
 impl fmt::Debug for Context {

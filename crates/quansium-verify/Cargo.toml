@@ -14,6 +14,10 @@ p256.workspace = true
 sha2.workspace = true
 sha3.workspace = true
 
+[dev-dependencies]
+# The random number generator interface of fips205, to sign recovery requests in the tests.
+rand_core = { version = "=0.6.4", default-features = false }
+
 [features]
 std = []
 

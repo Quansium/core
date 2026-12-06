@@ -69,10 +69,6 @@ pub(crate) type MlDsa65 = Fips204;
 pub(crate) type EcdsaP256 = P256;
 
 /// SLH-DSA-SHA2-192s, the algorithm of the recovery key.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the recovery request of the next step uses it")
-)]
 pub(crate) mod slh_dsa {
     /// Length of an SLH-DSA-SHA2-192s signature in bytes.
     pub(crate) const SIGNATURE_LEN: usize = 16_224;

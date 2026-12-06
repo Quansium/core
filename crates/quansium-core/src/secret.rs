@@ -11,7 +11,8 @@ pub(crate) const LEN: usize = 32;
 /// Master secret of a wallet, 32 bytes, from which the account keys are derived.
 ///
 /// The backup phrase encodes it and the vault keeps it encrypted, as defined in the specification of key
-/// derivation. It cannot be printed or copied:
+/// derivation. It is created by [`MasterSecret::generate`] or restored by
+/// [`MasterSecret::from_backup_phrase`]. It cannot be printed or copied:
 ///
 /// ```compile_fail,E0599
 /// fn copy(secret: &quansium_core::MasterSecret) -> quansium_core::MasterSecret {
@@ -29,13 +30,6 @@ pub struct MasterSecret([u8; LEN]);
 
 impl MasterSecret {
     /// Takes the bytes of a master secret.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the phrases and the vault of the next steps create master secrets"
-        )
-    )]
     pub(crate) const fn from_bytes(bytes: [u8; LEN]) -> Self {
         Self(bytes)
     }
@@ -49,7 +43,8 @@ impl MasterSecret {
 /// Recovery secret, 32 bytes, from which the recovery key is derived.
 ///
 /// The recovery phrase encodes it. It is independent of the master secret, as required by CORE-012, and
-/// it is never stored. It cannot be printed or copied:
+/// it is never stored. It is created by [`RecoverySecret::generate`] or restored by
+/// [`RecoverySecret::from_recovery_phrase`]. It cannot be printed or copied:
 ///
 /// ```compile_fail,E0599
 /// fn copy(secret: &quansium_core::RecoverySecret) -> quansium_core::RecoverySecret {
@@ -67,13 +62,6 @@ pub struct RecoverySecret([u8; LEN]);
 
 impl RecoverySecret {
     /// Takes the bytes of a recovery secret.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the recovery phrase of the next step creates recovery secrets"
-        )
-    )]
     pub(crate) const fn from_bytes(bytes: [u8; LEN]) -> Self {
         Self(bytes)
     }

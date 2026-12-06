@@ -3,8 +3,8 @@
 //! This crate handles the master secret, the recovery secret and the private keys of an account. It
 //! builds on `quansium-verify` for the formats of the specifications and for verification.
 //!
-//! The crate is in development. It provides the secret types and the derivation of the public keys of
-//! account keys and of the recovery key so far.
+//! The crate is in development. It provides the secret types, the derivation of the public keys of
+//! account keys and of the recovery key, and the backup phrase and the recovery phrase so far.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -19,10 +19,14 @@ mod backend;
 mod derivation;
 mod error;
 mod labels;
+mod phrase;
+mod random;
 mod secret;
+mod wordlist;
 
 pub use derivation::{AccountKeyId, AccountPublicKey};
 pub use error::Error;
+pub use phrase::Phrase;
 pub use secret::{MasterSecret, RecoverySecret};
 
 #[cfg(test)]

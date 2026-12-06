@@ -16,6 +16,9 @@ pub enum Error {
     /// The length of the paymaster signature at the end of `paymasterAndData` does not fit into the
     /// field. The EntryPoint rejects such a user operation. Code 1003.
     InvalidPaymasterSignatureLength,
+    /// A public key is not valid for its algorithm, such as a P-256 point that is not on the curve or not
+    /// in uncompressed form. Code 1004.
+    InvalidPublicKey,
 }
 
 impl Error {
@@ -26,6 +29,7 @@ impl Error {
             Self::InvalidLength => 1001,
             Self::FieldTooLong => 1002,
             Self::InvalidPaymasterSignatureLength => 1003,
+            Self::InvalidPublicKey => 1004,
         }
     }
 }
@@ -38,6 +42,7 @@ impl fmt::Display for Error {
             Self::InvalidPaymasterSignatureLength => {
                 "the paymaster signature length does not fit into paymasterAndData"
             }
+            Self::InvalidPublicKey => "the public key is not valid",
         };
         f.write_str(message)
     }
@@ -55,6 +60,7 @@ mod tests {
         assert_eq!(Error::InvalidLength.code(), 1001);
         assert_eq!(Error::FieldTooLong.code(), 1002);
         assert_eq!(Error::InvalidPaymasterSignatureLength.code(), 1003);
+        assert_eq!(Error::InvalidPublicKey.code(), 1004);
     }
 
     #[test]
@@ -71,5 +77,6 @@ mod tests {
             Error::InvalidPaymasterSignatureLength.to_string(),
             "the paymaster signature length does not fit into paymasterAndData"
         );
+        assert_eq!(Error::InvalidPublicKey.to_string(), "the public key is not valid");
     }
 }

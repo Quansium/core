@@ -11,13 +11,18 @@ rust-version = "1.100"
 license = "Apache-2.0"
 repository = "https://github.com/Quansium/core"
 
-# Exact versions, as set in decision 0031. Dependencies are updated by hand.
+# Exact versions, as set in decision 0031. Dependencies are updated by hand. crypto-bigint, sha3 and
+# zeroize are dependencies of these crates, at the same versions, as set in the design of Core.
 [workspace.dependencies]
+crypto-bigint = { version = "=0.7.11", default-features = false, features = ["zeroize"] }
 fips204 = { version = "=0.5.0", default-features = false, features = ["ml-dsa-65"] }
 fips205 = { version = "=0.5.0", default-features = false, features = ["slh-dsa-sha2-192s"] }
+hkdf = { version = "=0.13.0", default-features = false }
 p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa"] }
+quansium-verify = { path = "crates/quansium-verify", version = "=0.0.0" }
 sha2 = { version = "=0.11.3", default-features = false }
 sha3 = { version = "=0.10.9", default-features = false }
+zeroize = { version = "=1.9.2", default-features = false, features = ["derive"] }
 
 [workspace.lints.clippy]
 # Untrusted input must not cause a panic (CORE-105). Tests may use these, see clippy.toml.

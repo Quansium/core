@@ -5,8 +5,8 @@
 //! that only verifies does not contain the signing interfaces of `quansium-core`.
 //!
 //! The crate is in development. It provides the chains, the context of account signatures, the encoding
-//! of user operations, the public keys, the expanded ML-DSA-65 key, the key commitment, the events and the
-//! address of an account so far.
+//! of user operations, the public keys, the expanded ML-DSA-65 key, the key commitment, the events, the
+//! address of an account and the verification of the signature field of an account so far.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -19,9 +19,12 @@ extern crate std;
 
 pub mod account;
 mod address;
+mod backend;
 pub mod chains;
 mod commitment;
+mod composite;
 mod context;
+mod ecdsa;
 mod error;
 pub mod events;
 mod expanded;
@@ -29,6 +32,7 @@ mod hex;
 mod keys;
 mod labels;
 mod operation;
+mod signature;
 
 pub use address::Address;
 pub use commitment::KeyCommitment;
@@ -37,9 +41,24 @@ pub use error::Error;
 pub use expanded::ExpandedKey;
 pub use keys::{MlDsaPublicKey, P256PublicKey, RecoveryPublicKey};
 pub use operation::UserOperation;
+pub use signature::{SignatureField, message_sha512};
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use alloc::vec::Vec;
+
+    /// Decodes hex from a test vector file, where `-` stands for an empty value.
+    pub(crate) fn hex(text: &str) -> Vec<u8> {
+        if text == "-" {
+            return Vec::new();
+        }
+        assert_eq!(text.len() % 2, 0);
+        (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
     /// The base point of P-256 from SEC 2, uncompressed.
     pub(crate) const P256_BASE_POINT: [u8; 65] = [
         0x04, 0x6b, 0x17, 0xd1, 0xf2, 0xe1, 0x2c, 0x42, 0x47, 0xf8, 0xbc, 0xe6, 0xe5, 0x63, 0xa4, 0x40, 0xf2,

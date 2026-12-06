@@ -8,6 +8,8 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+fips204.workspace = true
+fips205.workspace = true
 p256.workspace = true
 sha2.workspace = true
 sha3.workspace = true

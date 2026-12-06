@@ -10,8 +10,9 @@ yanked = "deny"
 [licenses]
 version = 2
 # Extended only together with a dependency that needs it.
-# MIT for generic-array through sha3 0.10, BSD-3-Clause for subtle through p256.
-allow = ["Apache-2.0", "BSD-3-Clause", "MIT"]
+# MIT for generic-array through sha3 0.10, BSD-3-Clause for subtle through p256, Unicode-3.0 for
+# unicode-ident through zeroize_derive of fips204 and fips205.
+allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0"]
 confidence-threshold = 0.93
 
 [bans]

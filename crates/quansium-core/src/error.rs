@@ -11,6 +11,25 @@ pub enum Error {
     /// A cryptographic backend failed for valid input, such as a derived key that the backend does not
     /// accept. The backends of this crate do not fail in this way, so the error marks a defect. Code 2001.
     Backend,
+    /// The random source of the operating system or browser failed, or gave values that no working
+    /// source gives. Code 2002.
+    RandomSource,
+    /// The phrase is a valid BIP-39 phrase of another wallet. Code 2003.
+    OtherWalletPhrase,
+    /// The phrase does not have 25 words. Code 2004.
+    InvalidWordCount,
+    /// A word of the phrase is not in the word list. Code 2005.
+    UnknownWord,
+    /// The phrase has a version of its format other than 1. Code 2006.
+    UnknownPhraseVersion,
+    /// The checksum of the phrase matches neither kind, so a word is probably mistyped. Code 2007.
+    MistypedPhrase,
+    /// The checksum of the phrase matches both kinds, so its kind cannot be known. Code 2008.
+    AmbiguousPhrase,
+    /// A recovery phrase was given where a backup phrase is expected. Code 2009.
+    UnexpectedRecoveryPhrase,
+    /// A backup phrase was given where a recovery phrase is expected. Code 2010.
+    UnexpectedBackupPhrase,
 }
 
 impl Error {
@@ -19,6 +38,15 @@ impl Error {
     pub const fn code(self) -> u16 {
         match self {
             Self::Backend => 2001,
+            Self::RandomSource => 2002,
+            Self::OtherWalletPhrase => 2003,
+            Self::InvalidWordCount => 2004,
+            Self::UnknownWord => 2005,
+            Self::UnknownPhraseVersion => 2006,
+            Self::MistypedPhrase => 2007,
+            Self::AmbiguousPhrase => 2008,
+            Self::UnexpectedRecoveryPhrase => 2009,
+            Self::UnexpectedBackupPhrase => 2010,
         }
     }
 }
@@ -27,6 +55,15 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::Backend => "a cryptographic backend failed",
+            Self::RandomSource => "the random source failed",
+            Self::OtherWalletPhrase => "the phrase is a BIP-39 phrase of another wallet",
+            Self::InvalidWordCount => "the phrase does not have 25 words",
+            Self::UnknownWord => "a word of the phrase is not in the word list",
+            Self::UnknownPhraseVersion => "the phrase has an unknown version",
+            Self::MistypedPhrase => "the checksum of the phrase does not match, a word may be mistyped",
+            Self::AmbiguousPhrase => "the phrase is valid as both a backup phrase and a recovery phrase",
+            Self::UnexpectedRecoveryPhrase => "a recovery phrase was given where a backup phrase is expected",
+            Self::UnexpectedBackupPhrase => "a backup phrase was given where a recovery phrase is expected",
         };
         f.write_str(message)
     }
@@ -39,13 +76,35 @@ mod tests {
     use super::Error;
     use alloc::string::ToString;
 
+    const ALL: [Error; 10] = [
+        Error::Backend,
+        Error::RandomSource,
+        Error::OtherWalletPhrase,
+        Error::InvalidWordCount,
+        Error::UnknownWord,
+        Error::UnknownPhraseVersion,
+        Error::MistypedPhrase,
+        Error::AmbiguousPhrase,
+        Error::UnexpectedRecoveryPhrase,
+        Error::UnexpectedBackupPhrase,
+    ];
+
     #[test]
     fn codes_are_stable() {
-        assert_eq!(Error::Backend.code(), 2001);
+        let codes: [u16; 10] = ALL.map(Error::code);
+        assert_eq!(
+            codes,
+            [2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010]
+        );
     }
 
     #[test]
     fn messages_name_the_reason() {
         assert_eq!(Error::Backend.to_string(), "a cryptographic backend failed");
+        assert_eq!(
+            Error::UnexpectedBackupPhrase.to_string(),
+            "a backup phrase was given where a recovery phrase is expected"
+        );
+        assert!(ALL.iter().all(|e| !e.to_string().is_empty()));
     }
 }

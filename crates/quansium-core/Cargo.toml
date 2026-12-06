@@ -11,11 +11,14 @@ repository.workspace = true
 crypto-bigint.workspace = true
 fips204.workspace = true
 fips205.workspace = true
+getrandom.workspace = true
 hkdf.workspace = true
 p256.workspace = true
 quansium-verify.workspace = true
-sha2.workspace = true
-zeroize.workspace = true
+# The hashes erase their state when they are dropped, also inside HMAC and HKDF.
+sha2 = { workspace = true, features = ["zeroize"] }
+subtle.workspace = true
+zeroize = { workspace = true, features = ["alloc"] }
 
 [features]
 std = ["quansium-verify/std"]

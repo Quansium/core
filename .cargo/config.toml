@@ -1,0 +1,8 @@
+# WebAssembly in browsers and targets without an operating system give getrandom no source of their
+# own. Builds for them use its custom backend, and the application provides the function that fills
+# the buffers, as described in the design of Core.
+[target.wasm32-unknown-unknown]
+rustflags = ["--cfg", 'getrandom_backend="custom"']
+
+[target.thumbv7em-none-eabi]
+rustflags = ["--cfg", 'getrandom_backend="custom"']

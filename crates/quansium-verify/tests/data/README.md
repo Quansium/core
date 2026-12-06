@@ -83,3 +83,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## recovery-requests.txt
+
+Recovery requests as defined in the specification of the recovery request, signed with
+SLH-DSA-SHA2-192s by `fips205` 0.5.0. The recovery key comes from `keygen_from_seed` with the 24 byte
+seeds `SK.seed`, `SK.prf` and `PK.seed` filled with the bytes `01`, `02` and `03`, and signing is hedged
+with the bytes `5a` in place of randomness.
+
+The file has two valid requests. In the second, the chain ID and the counter use all eight bytes of
+their encoding. Two invalid requests are signed with the context of a configuration signature and with
+an empty context, which verification must reject.
+
+The ignored test `the_vectors_are_reproducible` in `tests/recovery_request.rs`, best run with
+`--release`, signs the requests again, compares them with this file and writes the generated file to
+the target directory.

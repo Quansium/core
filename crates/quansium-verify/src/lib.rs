@@ -6,7 +6,8 @@
 //!
 //! The crate is in development. It provides the chains, the context of account signatures, the encoding
 //! of user operations, the public keys, the expanded ML-DSA-65 key, the key commitment, the events, the
-//! address of an account and the verification of the signature field of an account so far.
+//! address of an account, the verification of the signature field of an account and the recovery
+//! request so far.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -32,6 +33,7 @@ mod hex;
 mod keys;
 mod labels;
 mod operation;
+mod recovery;
 mod signature;
 
 pub use address::Address;
@@ -41,6 +43,7 @@ pub use error::Error;
 pub use expanded::ExpandedKey;
 pub use keys::{MlDsaPublicKey, P256PublicKey, RecoveryPublicKey};
 pub use operation::UserOperation;
+pub use recovery::RecoveryRequest;
 pub use signature::{SignatureField, message_sha512};
 
 #[cfg(test)]

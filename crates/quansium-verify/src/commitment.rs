@@ -14,10 +14,15 @@ impl KeyCommitment {
     /// Computes the commitment from the expanded ML-DSA-65 key and the P-256 public key.
     #[must_use]
     pub fn new(expanded: &ExpandedKey, ecdsa: &P256PublicKey) -> Self {
+        Self::from_parts(expanded.as_bytes(), ecdsa)
+    }
+
+    /// Computes the commitment from the bytes of `K`, such as `K` in a signature field.
+    pub(crate) fn from_parts(expanded: &[u8; ExpandedKey::LEN], ecdsa: &P256PublicKey) -> Self {
         Self(
             Sha256::new()
                 .chain_update(labels::KEY)
-                .chain_update(expanded.as_bytes())
+                .chain_update(expanded)
                 .chain_update(ecdsa.as_bytes())
                 .finalize()
                 .into(),

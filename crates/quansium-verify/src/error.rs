@@ -19,6 +19,18 @@ pub enum Error {
     /// A public key is not valid for its algorithm, such as a P-256 point that is not on the curve or not
     /// in uncompressed form. Code 1004.
     InvalidPublicKey,
+    /// The version of a format is not supported. Code 1005.
+    UnsupportedVersion,
+    /// A signature is not encoded as its specification requires, such as an ECDSA signature that is not
+    /// the minimal DER encoding of `r` and `s` in `[1, n - 1]`. Code 1006.
+    InvalidSignatureEncoding,
+    /// The keys in a signature field do not match the key commitment of the account. Code 1007.
+    CommitmentMismatch,
+    /// The expanded key in a signature field is not the expanded key of the given ML-DSA-65 public key.
+    /// Code 1008.
+    KeyMismatch,
+    /// A component of a signature is not valid. Code 1009.
+    InvalidSignature,
 }
 
 impl Error {
@@ -30,6 +42,11 @@ impl Error {
             Self::FieldTooLong => 1002,
             Self::InvalidPaymasterSignatureLength => 1003,
             Self::InvalidPublicKey => 1004,
+            Self::UnsupportedVersion => 1005,
+            Self::InvalidSignatureEncoding => 1006,
+            Self::CommitmentMismatch => 1007,
+            Self::KeyMismatch => 1008,
+            Self::InvalidSignature => 1009,
         }
     }
 }
@@ -43,6 +60,11 @@ impl fmt::Display for Error {
                 "the paymaster signature length does not fit into paymasterAndData"
             }
             Self::InvalidPublicKey => "the public key is not valid",
+            Self::UnsupportedVersion => "the version of the format is not supported",
+            Self::InvalidSignatureEncoding => "the signature is not encoded as its specification requires",
+            Self::CommitmentMismatch => "the keys in the signature do not match the key commitment",
+            Self::KeyMismatch => "the expanded key in the signature does not belong to the public key",
+            Self::InvalidSignature => "the signature is not valid",
         };
         f.write_str(message)
     }
@@ -61,6 +83,11 @@ mod tests {
         assert_eq!(Error::FieldTooLong.code(), 1002);
         assert_eq!(Error::InvalidPaymasterSignatureLength.code(), 1003);
         assert_eq!(Error::InvalidPublicKey.code(), 1004);
+        assert_eq!(Error::UnsupportedVersion.code(), 1005);
+        assert_eq!(Error::InvalidSignatureEncoding.code(), 1006);
+        assert_eq!(Error::CommitmentMismatch.code(), 1007);
+        assert_eq!(Error::KeyMismatch.code(), 1008);
+        assert_eq!(Error::InvalidSignature.code(), 1009);
     }
 
     #[test]
@@ -78,5 +105,22 @@ mod tests {
             "the paymaster signature length does not fit into paymasterAndData"
         );
         assert_eq!(Error::InvalidPublicKey.to_string(), "the public key is not valid");
+        assert_eq!(
+            Error::UnsupportedVersion.to_string(),
+            "the version of the format is not supported"
+        );
+        assert_eq!(
+            Error::InvalidSignatureEncoding.to_string(),
+            "the signature is not encoded as its specification requires"
+        );
+        assert_eq!(
+            Error::CommitmentMismatch.to_string(),
+            "the keys in the signature do not match the key commitment"
+        );
+        assert_eq!(
+            Error::KeyMismatch.to_string(),
+            "the expanded key in the signature does not belong to the public key"
+        );
+        assert_eq!(Error::InvalidSignature.to_string(), "the signature is not valid");
     }
 }

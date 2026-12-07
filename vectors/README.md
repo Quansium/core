@@ -44,3 +44,4 @@ Test vectors of the [specifications](https://github.com/Quansium/docs/tree/main/
 
 * The test `the_vectors_match_the_files` of `quansium-core` checks that Core accepts every valid case, rejects every invalid case for its reason and produces exactly these files. After a change of a format, `QUANSIUM_WRITE_VECTORS=1 cargo test -p quansium-core --lib vectors` writes them again.
 * The tests of the TypeScript package check the files through the public interface in Node.js and in browsers.
+* The [reference implementation](../reference) in Python checks every case independently of Core.

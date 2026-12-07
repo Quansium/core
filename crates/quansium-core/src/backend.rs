@@ -4,6 +4,8 @@
 //! is built, as required by CORE-204. The backends are the crates of decision 0031.
 
 use crate::Error;
+use alloc::vec::Vec;
+use zeroize::Zeroizing;
 
 /// Length of an ML-DSA-65 public key in bytes.
 pub(crate) const MLDSA65_PUBLIC_KEY_LEN: usize = 1_952;
@@ -46,6 +48,59 @@ pub(crate) trait EcdsaP256KeyGen {
     /// The public key `d * G` of the private key `d`, a big-endian integer in `[1, n - 1]`, uncompressed.
     /// Returns `None` if `d` is not in that range.
     fn public_key(d: &[u8; 32]) -> Option<[u8; 65]>;
+}
+
+/// Length of a salt of Argon2id in this crate, in bytes.
+pub(crate) const ARGON2_SALT_LEN: usize = 16;
+
+/// Argon2id of RFC 9106, version `0x13`.
+pub(crate) trait Argon2idKdf {
+    /// `Argon2id(P = password, S = salt, p, T = 32, m, t, v = 0x13, K = empty, X = empty)` of RFC 9106,
+    /// Section 3.1, written to `key`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::OutOfMemory`] if the memory of `m` KiB cannot be allocated, and [`Error::Backend`] if the
+    /// backend rejects the parameters.
+    fn derive(
+        password: &[u8],
+        salt: &[u8; ARGON2_SALT_LEN],
+        m: u32,
+        t: u32,
+        p: u32,
+        key: &mut [u8; 32],
+    ) -> Result<(), Error>;
+}
+
+/// Length of a nonce of AES-256-GCM in this crate, in bytes.
+pub(crate) const GCM_NONCE_LEN: usize = 12;
+
+/// Length of a tag of AES-256-GCM in this crate, in bytes.
+pub(crate) const GCM_TAG_LEN: usize = 16;
+
+/// AES-256-GCM of SP 800-38D with a nonce of 96 bits and a tag of 128 bits.
+pub(crate) trait Aes256GcmAead {
+    /// Encrypts `data` in place with the associated data `aad` and returns the tag.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Backend`] if `data` or `aad` is longer than SP 800-38D allows.
+    fn encrypt(
+        key: &[u8; 32],
+        nonce: &[u8; GCM_NONCE_LEN],
+        aad: &[u8],
+        data: &mut [u8],
+    ) -> Result<[u8; GCM_TAG_LEN], Error>;
+
+    /// Checks the tag of `data` and `aad` and decrypts `data` in place. Returns `false` and leaves `data`
+    /// unchanged if the tag does not match.
+    fn decrypt(
+        key: &[u8; 32],
+        nonce: &[u8; GCM_NONCE_LEN],
+        aad: &[u8],
+        data: &mut [u8],
+        tag: &[u8; GCM_TAG_LEN],
+    ) -> bool;
 }
 
 /// `hkdf` 0.13.0 with `sha2` 0.11.3.
@@ -105,6 +160,71 @@ impl EcdsaP256KeyGen for P256 {
     }
 }
 
+/// `argon2` 0.6.0.
+pub(crate) enum Argon2 {}
+
+impl Argon2idKdf for Argon2 {
+    fn derive(
+        password: &[u8],
+        salt: &[u8; ARGON2_SALT_LEN],
+        m: u32,
+        t: u32,
+        p: u32,
+        key: &mut [u8; 32],
+    ) -> Result<(), Error> {
+        use argon2::{Algorithm, Block, Params, Version};
+
+        let params = Params::new(m, t, p, Some(key.len())).map_err(|_| Error::Backend)?;
+        let argon2 = argon2::Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
+        // The crate does not erase the memory it allocates itself, so the blocks are allocated here and
+        // erased when they are dropped. A failed allocation returns an error instead of stopping.
+        let count = argon2.params().block_count();
+        let mut blocks: Zeroizing<Vec<Block>> = Zeroizing::new(Vec::new());
+        blocks.try_reserve_exact(count).map_err(|_| Error::OutOfMemory)?;
+        blocks.resize(count, Block::new());
+        argon2
+            .hash_password_into_with_memory(password, salt, key, blocks.as_mut_slice())
+            .map_err(|_| Error::Backend)
+    }
+}
+
+/// `aes-gcm` 0.11.1.
+pub(crate) enum AesGcm {}
+
+impl Aes256GcmAead for AesGcm {
+    fn encrypt(
+        key: &[u8; 32],
+        nonce: &[u8; GCM_NONCE_LEN],
+        aad: &[u8],
+        data: &mut [u8],
+    ) -> Result<[u8; GCM_TAG_LEN], Error> {
+        use aes_gcm::{AeadInOut, Aes256Gcm, KeyInit};
+
+        // The cipher erases its key schedule when it is dropped.
+        let cipher = Aes256Gcm::new(key.into());
+        let tag = cipher
+            .encrypt_inout_detached(nonce.into(), aad, data.into())
+            .map_err(|_| Error::Backend)?;
+        Ok(tag.into())
+    }
+
+    fn decrypt(
+        key: &[u8; 32],
+        nonce: &[u8; GCM_NONCE_LEN],
+        aad: &[u8],
+        data: &mut [u8],
+        tag: &[u8; GCM_TAG_LEN],
+    ) -> bool {
+        use aes_gcm::{AeadInOut, Aes256Gcm, KeyInit};
+
+        // The tag is compared in constant time, and the data is decrypted only if it matches.
+        let cipher = Aes256Gcm::new(key.into());
+        cipher
+            .decrypt_inout_detached(nonce.into(), aad, data.into(), tag.into())
+            .is_ok()
+    }
+}
+
 /// Backend of HKDF-SHA-512.
 pub(crate) type Kdf = Hkdf;
 
@@ -116,6 +236,12 @@ pub(crate) type SlhDsa = Fips205;
 
 /// Backend of ECDSA on P-256.
 pub(crate) type EcdsaP256 = P256;
+
+/// Backend of Argon2id.
+pub(crate) type PasswordKdf = Argon2;
+
+/// Backend of AES-256-GCM.
+pub(crate) type Aead = AesGcm;
 
 #[cfg(test)]
 mod tests {
@@ -199,5 +325,98 @@ mod tests {
         assert_eq!(EcdsaP256::public_key(&n.try_into().unwrap()), None);
         assert_eq!(EcdsaP256::public_key(&[0; 32]), None);
         assert_eq!(EcdsaP256::public_key(&[0xff; 32]), None);
+    }
+
+    #[test]
+    fn argon2_matches_the_argon2id_vector_of_rfc_9106() {
+        // RFC 9106, Section 5.3, with the secret value K and the associated data X that the trait leaves
+        // empty. It checks that the crate is configured as Argon2id of version 0x13.
+        use argon2::{Algorithm, Block, ParamsBuilder, Version};
+
+        let params = ParamsBuilder::new()
+            .m_cost(32)
+            .t_cost(3)
+            .p_cost(4)
+            .data(argon2::AssociatedData::new(&[0x04; 12]).unwrap())
+            .build()
+            .unwrap();
+        let secret = [0x03; 8];
+        let argon2 =
+            argon2::Argon2::new_with_secret(&secret, Algorithm::Argon2id, Version::V0x13, params).unwrap();
+        let mut tag = [0; 32];
+        let mut blocks = vec![Block::new(); argon2.params().block_count()];
+        argon2
+            .hash_password_into_with_memory(&[0x01; 32], &[0x02; 16], &mut tag, blocks.as_mut_slice())
+            .unwrap();
+        assert_eq!(
+            tag.as_slice(),
+            hex("0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659")
+        );
+    }
+
+    #[test]
+    fn argon2id_matches_the_independent_values() {
+        let mut count = 0;
+        for fields in lines(include_str!("../tests/data/argon2id.txt")) {
+            let [m, t, p, password, salt, key] = fields[..] else {
+                panic!("malformed line");
+            };
+            let salt = <[u8; ARGON2_SALT_LEN]>::try_from(hex(salt)).unwrap();
+            let mut got = [0; 32];
+            PasswordKdf::derive(
+                &hex(password),
+                &salt,
+                m.parse().unwrap(),
+                t.parse().unwrap(),
+                p.parse().unwrap(),
+                &mut got,
+            )
+            .unwrap();
+            assert_eq!(got.as_slice(), hex(key), "m {m}, t {t}, p {p}");
+            count += 1;
+        }
+        assert_eq!(count, 5);
+    }
+
+    #[test]
+    fn argon2id_rejects_parameters_the_backend_does_not_accept() {
+        let mut key = [0; 32];
+        // Fewer than 8 KiB for each lane, and no lane.
+        assert_eq!(
+            PasswordKdf::derive(b"", &[0; 16], 7, 1, 1, &mut key),
+            Err(Error::Backend)
+        );
+        assert_eq!(
+            PasswordKdf::derive(b"", &[0; 16], 64, 1, 0, &mut key),
+            Err(Error::Backend)
+        );
+    }
+
+    #[test]
+    fn aes_256_gcm_passes_the_wycheproof_vectors() {
+        let (mut valid, mut invalid) = (0, 0);
+        for fields in lines(include_str!("../tests/data/wycheproof-aes256gcm.txt")) {
+            let [tc_id, result, key, iv, aad, msg, ct, tag] = fields[..] else {
+                panic!("malformed line");
+            };
+            let key = <[u8; 32]>::try_from(hex(key)).unwrap();
+            let iv = <[u8; GCM_NONCE_LEN]>::try_from(hex(iv)).unwrap();
+            let tag = <[u8; GCM_TAG_LEN]>::try_from(hex(tag)).unwrap();
+            let mut data = hex(ct);
+            let opened = Aead::decrypt(&key, &iv, &hex(aad), &mut data, &tag);
+            if result == "valid" {
+                assert!(opened, "tcId {tc_id}");
+                assert_eq!(data, hex(msg), "tcId {tc_id}");
+                let mut data = hex(msg);
+                let got = Aead::encrypt(&key, &iv, &hex(aad), &mut data).unwrap();
+                assert_eq!((data, got), (hex(ct), tag), "tcId {tc_id}");
+                valid += 1;
+            } else {
+                assert!(!opened, "tcId {tc_id}");
+                assert_eq!(data, hex(ct), "tcId {tc_id}: the data must stay unchanged");
+                invalid += 1;
+            }
+        }
+        assert_eq!((valid, invalid), (39, 27));
     }
 }

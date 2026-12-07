@@ -11,10 +11,13 @@ rust-version = "1.100"
 license = "Apache-2.0"
 repository = "https://github.com/Quansium/core"
 
-# Exact versions, as set in decision 0031. Dependencies are updated by hand. crypto-bigint, getrandom,
-# sha3, subtle and zeroize are dependencies of these crates, at the same versions, as set in the design
-# of Core.
+# Exact versions, as set in decision 0031. Dependencies are updated by hand. blake2, crypto-bigint,
+# getrandom, sha3, subtle and zeroize are dependencies of these crates, at the same versions, as set in
+# the design of Core.
 [workspace.dependencies]
+aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "zeroize"] }
+argon2 = { version = "=0.6.0", default-features = false, features = ["zeroize"] }
+blake2 = { version = "=0.11.0", default-features = false }
 crypto-bigint = { version = "=0.7.11", default-features = false, features = ["zeroize"] }
 fips204 = { version = "=0.5.0", default-features = false, features = ["ml-dsa-65"] }
 fips205 = { version = "=0.5.0", default-features = false, features = ["slh-dsa-sha2-192s"] }
@@ -38,6 +41,13 @@ unimplemented = "deny"
 dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
+
+# Argon2id with the 64 MiB of a vault takes seconds without optimization, so tests build it optimized.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
 
 [profile.release]
 opt-level = 3

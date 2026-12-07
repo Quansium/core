@@ -502,6 +502,12 @@ dependencies = [
 [[package]]
 name = "quansium-wasm"
 version = "0.0.0"
+dependencies = [
+ "getrandom",
+ "quansium-core",
+ "quansium-verify",
+ "zeroize",
+]
 
 [[package]]
 name = "quote"

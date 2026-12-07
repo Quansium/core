@@ -133,6 +133,27 @@ jobs:
       - name: Check the test vectors
         run: python -E -s -B check_vectors.py
 
+  # Each fuzz target runs for 30 seconds, as set in the design of Core. The workflow fuzz runs them longer
+  # every week.
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: fuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install
+      - name: Install cargo-fuzz
+        run: cargo install --locked cargo-fuzz@0.13.2
+      - name: Check the lock file
+        run: cargo fetch --locked
+      - name: Run each target for 30 seconds
+        run: sh run.sh 30
+
   wasm:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

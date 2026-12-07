@@ -11,5 +11,14 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
+[dependencies]
+quansium-core = { path = "../quansium-core" }
+quansium-verify.workspace = true
+zeroize.workspace = true
+
+# The module implements the custom backend of getrandom with a function imported from the host.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom.workspace = true
+
 [lints]
 workspace = true

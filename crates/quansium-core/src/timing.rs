@@ -1,0 +1,500 @@
+//! Statistical timing tests of the secret operations of Core, as required by CORE-306.
+//!
+//! The tests follow dudect (Reparaz, Balasch, Verbauwhede, 2017) with the method of the library
+//! evaluation: two classes of inputs are measured in a pseudorandom interleaved order, and Welch's
+//! t-test compares the classes on the full sample and on samples cropped at five percentiles. A largest
+//! absolute t above 4.5 marks a suspected dependence on the class. Before each measurement the input is
+//! copied into the same place, outside of the measured region, so that the classes never differ in where
+//! their inputs are in memory.
+//!
+//! Each test measures one step of Core directly, not the public API: the public functions combine the
+//! steps with ML-DSA signing, whose number of attempts depends on the key and the message by design, and
+//! with Argon2id, which takes much longer than the step that handles the secret. Each test also runs as
+//! a control, in which both classes take the inputs of the second class, so a control above the
+//! threshold marks noise of the machine rather than a dependence.
+//!
+//! [`timing`] runs every test with one million samples, or a share of them for slow steps, so that a
+//! run of every test natively takes about a quarter of an hour on the timing computer. It is ignored by
+//! default and runs on the timing computer of decision 0076, natively and in WebAssembly in Node.js,
+//! through `timing/run.sh`. [`every_timing_test_runs`] runs each test with a few samples in every test
+//! run, so the tests keep working.
+//!
+//! Steps that are not tested here:
+//!
+//! * ML-DSA-65 key generation and signing: the rejection sampling of key generation and the attempts of
+//!   signing take a number of rounds that depends on the seed and the message by design.
+//! * Argon2id: its second half reads memory at addresses that depend on the password by design.
+
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::hint::black_box;
+use std::time::Instant;
+
+use sha2::{Digest, Sha512};
+
+use crate::backend::{
+    Aead, Aes256GcmAead, EcdsaP256, EcdsaP256KeyGen, EcdsaP256Signer, GCM_NONCE_LEN, GCM_TAG_LEN,
+    SLHDSA_SEED_LEN, SlhDsa, SlhDsaKeyGen,
+};
+use crate::derivation::{P256_INPUT_LEN, p256_private_key};
+use crate::random::Rng;
+use crate::{AccountKeyId, Error, MasterSecret, wordlist};
+
+/// Threshold of dudect for the largest absolute t value.
+const THRESHOLD: f64 = 4.5;
+
+/// Samples of a test with a share of 1.
+const SAMPLES: usize = 1_000_000;
+
+/// Samples of a test with a share of 1 in [`every_timing_test_runs`].
+const SMOKE_SAMPLES: usize = 24;
+
+/// Fewest samples of a test.
+const MIN_SAMPLES: usize = 16;
+
+/// A test: its name, its share of the samples and the function that runs it with a number of samples,
+/// as a control or not.
+struct Test {
+    name: &'static str,
+    share: f64,
+    run: fn(&'static str, usize, bool) -> Outcome,
+}
+
+/// Result of a test.
+struct Outcome {
+    samples: usize,
+    max_t: f64,
+    median_ns: [u64; 2],
+}
+
+impl Outcome {
+    fn json(&self, name: &str, control: bool) -> String {
+        format!(
+            "{{\"name\":\"{name}\",\"control\":{control},\"samples\":{},\"max_t\":{:.2},\"median_ns\":[{},{}],\"over_threshold\":{}}}",
+            self.samples,
+            self.max_t,
+            self.median_ns[0],
+            self.median_ns[1],
+            self.max_t > THRESHOLD
+        )
+    }
+}
+
+const TESTS: &[Test] = &[
+    Test {
+        name: "account key derivation",
+        share: 1.0,
+        run: derivation,
+    },
+    Test {
+        name: "P-256 private key reduction",
+        share: 1.0,
+        run: reduction,
+    },
+    Test {
+        name: "P-256 public key",
+        share: 0.25,
+        run: p256_public_key,
+    },
+    Test {
+        name: "ECDSA P-256 signing",
+        share: 0.5,
+        run: ecdsa_signing,
+    },
+    Test {
+        name: "SLH-DSA key generation",
+        share: 0.005,
+        run: slh_dsa_key_generation,
+    },
+    Test {
+        name: "AES-256-GCM tag check",
+        share: 1.0,
+        run: aes_gcm_tag,
+    },
+    Test {
+        name: "word lookup",
+        share: 1.0,
+        run: word_lookup,
+    },
+    Test {
+        name: "word output",
+        share: 1.0,
+        run: word_output,
+    },
+    Test {
+        name: "phrase checksum",
+        share: 0.2,
+        run: phrase_checksum,
+    },
+];
+
+/// Fills `out` with bytes of SHA-512 in counter mode over the label of the test and `index`.
+fn stream(label: &str, index: u64, out: &mut [u8]) {
+    for (counter, chunk) in (0u32..).zip(out.chunks_mut(64)) {
+        let block = Sha512::new()
+            .chain_update(b"QUANSIUM-TIMING")
+            .chain_update(label.as_bytes())
+            .chain_update(index.to_be_bytes())
+            .chain_update(counter.to_be_bytes())
+            .finalize();
+        chunk.copy_from_slice(&block[..chunk.len()]);
+    }
+}
+
+/// The input of a measurement: the fixed input for the first class, and a new pseudorandom input for
+/// the second class. In a control both classes take the input of the second class.
+fn input<const N: usize>(label: &str, class: u8, index: u64, control: bool) -> [u8; N] {
+    let mut out = [0u8; N];
+    if class == 0 && !control {
+        stream(label, u64::MAX, &mut out);
+    } else {
+        stream(label, index, &mut out);
+    }
+    out
+}
+
+/// Measures `operation` for `samples` inputs. Before each measurement, outside of the measured region,
+/// `load(state, class, index)` writes the input of the class into `state`, which `operation` reads.
+fn measure<S, O>(
+    label: &str,
+    samples: usize,
+    state: &mut S,
+    mut load: impl FnMut(&mut S, u8, u64),
+    mut operation: impl FnMut(&mut S) -> O,
+) -> Outcome {
+    let mut order = alloc::vec![0u8; samples.div_ceil(8)];
+    stream(&format!("{label}/order"), 0, &mut order);
+    let class = |i: usize| (order[i / 8] >> (i % 8)) & 1;
+    // Warm up caches and branch predictors.
+    for i in 0..(samples / 20).max(1) {
+        load(state, class(i), i as u64);
+        black_box(operation(state));
+    }
+    let mut times = [Vec::with_capacity(samples), Vec::with_capacity(samples)];
+    for i in 0..samples {
+        let c = class(i);
+        load(state, c, i as u64);
+        let start = Instant::now();
+        black_box(operation(state));
+        let elapsed = start.elapsed().as_nanos();
+        times[usize::from(c)].push(u64::try_from(elapsed).unwrap_or(u64::MAX));
+    }
+    analyse(samples, times)
+}
+
+fn analyse(samples: usize, mut times: [Vec<u64>; 2]) -> Outcome {
+    for t in &mut times {
+        t.sort_unstable();
+    }
+    let median = |t: &Vec<u64>| t.get(t.len() / 2).copied().unwrap_or(0);
+    // Both classes are cropped at the same limits, taken from the pooled distribution.
+    let mut pooled: Vec<u64> = times[0].iter().chain(&times[1]).copied().collect();
+    pooled.sort_unstable();
+    let mut max_t: f64 = 0.0;
+    for percentile in [100.0, 99.0, 95.0, 90.0, 75.0, 50.0] {
+        let index = ((pooled.len() as f64 * percentile / 100.0) as usize).min(pooled.len() - 1);
+        let limit = pooled[index];
+        let crop =
+            |t: &Vec<u64>| -> Vec<f64> { t.iter().filter(|&&x| x <= limit).map(|&x| x as f64).collect() };
+        if let Some(t) = welch(&crop(&times[0]), &crop(&times[1])) {
+            max_t = max_t.max(t.abs());
+        }
+    }
+    Outcome {
+        samples,
+        max_t,
+        median_ns: [median(&times[0]), median(&times[1])],
+    }
+}
+
+fn welch(a: &[f64], b: &[f64]) -> Option<f64> {
+    if a.len() < 2 || b.len() < 2 {
+        return None;
+    }
+    let mean = |x: &[f64]| x.iter().sum::<f64>() / x.len() as f64;
+    let variance = |x: &[f64], m: f64| x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (x.len() - 1) as f64;
+    let (ma, mb) = (mean(a), mean(b));
+    let denominator = (variance(a, ma) / a.len() as f64 + variance(b, mb) / b.len() as f64).sqrt();
+    (denominator > 0.0).then(|| (ma - mb) / denominator)
+}
+
+/// HKDF-SHA-512 and the reduction of the P-256 private key, for a fixed or a random master secret.
+fn derivation(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let id = AccountKeyId {
+        chain_id: 1,
+        account_index: 0,
+        key_index: 0,
+    };
+    let mut secret = MasterSecret::from_bytes([0; 32]);
+    measure(
+        name,
+        samples,
+        &mut secret,
+        |s, class, index| *s = MasterSecret::from_bytes(input(name, class, index, control)),
+        |s| s.p256_private_key(&id),
+    )
+}
+
+/// `d = (x mod (n - 1)) + 1` for a fixed or a random `x`.
+fn reduction(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut x = [0u8; P256_INPUT_LEN];
+    measure(
+        name,
+        samples,
+        &mut x,
+        |x, class, index| *x = input(name, class, index, control),
+        |x| p256_private_key(x),
+    )
+}
+
+/// A valid P-256 private key from 48 input bytes, as key derivation makes it.
+fn private_key(name: &str, class: u8, index: u64, control: bool) -> [u8; 32] {
+    *p256_private_key(&input(name, class, index, control))
+}
+
+/// The public key of a fixed or a random P-256 private key.
+fn p256_public_key(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut d = [0u8; 32];
+    measure(
+        name,
+        samples,
+        &mut d,
+        |d, class, index| *d = private_key(name, class, index, control),
+        |d| EcdsaP256::public_key(d),
+    )
+}
+
+/// ECDSA P-256 signing of a fixed digest with a fixed or a random private key. The random source gives
+/// the same bytes in every call, so the nonce depends only on the key and the digest.
+fn ecdsa_signing(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let digest = [0x5a; 32];
+    let mut d = [0u8; 32];
+    measure(
+        name,
+        samples,
+        &mut d,
+        |d, class, index| *d = private_key(name, class, index, control),
+        |d| {
+            let mut rng = Rng::new(|b: &mut [u8]| -> Result<(), Error> {
+                b.fill(0x17);
+                Ok(())
+            });
+            EcdsaP256::sign_prehash(d, &digest, &mut rng)
+        },
+    )
+}
+
+/// The SLH-DSA-SHA2-192s public key of fixed or random seeds, as the recovery key is derived.
+fn slh_dsa_key_generation(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut seeds = [[0u8; SLHDSA_SEED_LEN]; 3];
+    measure(
+        name,
+        samples,
+        &mut seeds,
+        |s, class, index| {
+            let bytes: [u8; 3 * SLHDSA_SEED_LEN] = input(name, class, index, control);
+            let (chunks, _) = bytes.as_chunks::<SLHDSA_SEED_LEN>();
+            for (seed, chunk) in s.iter_mut().zip(chunks) {
+                *seed = *chunk;
+            }
+        },
+        |s| SlhDsa::public_key(&s[0], &s[1], &s[2]),
+    )
+}
+
+/// Decryption of a vault ciphertext with a wrong first or a wrong last byte of the tag. In a control
+/// both classes have a wrong last byte.
+fn aes_gcm_tag(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let key: [u8; 32] = input(name, 0, 0, false);
+    let nonce = [0x24; GCM_NONCE_LEN];
+    let aad = [0x42; 61];
+    let plaintext: [u8; 32] = input(name, 1, 0, false);
+    let mut ciphertext = plaintext;
+    let Ok(tag) = Aead::encrypt(&key, &nonce, &aad, &mut ciphertext) else {
+        return Outcome {
+            samples: 0,
+            max_t: f64::NAN,
+            median_ns: [0, 0],
+        };
+    };
+    let mut state = (ciphertext, tag);
+    measure(
+        name,
+        samples,
+        &mut state,
+        |(data, t), class, _| {
+            *data = ciphertext;
+            *t = tag;
+            let byte = if class == 0 && !control {
+                0
+            } else {
+                GCM_TAG_LEN - 1
+            };
+            t[byte] ^= 1;
+        },
+        |(data, t)| Aead::decrypt(&key, &nonce, &aad, data, t),
+    )
+}
+
+/// The words of the list, grouped by their length in letters.
+fn words_by_length() -> Vec<Vec<(u16, String)>> {
+    let mut groups: Vec<Vec<(u16, String)>> = (0..=wordlist::MAX_LEN).map(|_| Vec::new()).collect();
+    for n in 0..wordlist::COUNT as u16 {
+        let mut word = String::new();
+        wordlist::push_word(n, &mut word);
+        groups[word.len()].push((n, word));
+    }
+    groups
+}
+
+/// Picks a word of `group` with a pseudorandom number from the label and the index.
+fn pick<'a>(group: &'a [(u16, String)], label: &str, index: u64) -> &'a (u16, String) {
+    let mut bytes = [0u8; 8];
+    stream(label, index, &mut bytes);
+    &group[(u64::from_be_bytes(bytes) % group.len() as u64) as usize]
+}
+
+/// Lookup of a fixed or a random word of five letters. Words of other lengths take a different number
+/// of steps before the lookup, and the length of a phrase is shown to its owner.
+fn word_lookup(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let groups = words_by_length();
+    let five = &groups[5];
+    let mut word = String::with_capacity(wordlist::MAX_LEN);
+    measure(
+        name,
+        samples,
+        &mut word,
+        |w, class, index| {
+            let i = if class == 0 && !control { u64::MAX } else { index };
+            w.clear();
+            w.push_str(&pick(five, name, i).1);
+        },
+        |w| wordlist::index(w),
+    )
+}
+
+/// Output of a fixed or a random word of five letters, as a phrase is written.
+fn word_output(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let groups = words_by_length();
+    let five = &groups[5];
+    let mut state = (0u16, String::with_capacity(wordlist::MAX_LEN));
+    measure(
+        name,
+        samples,
+        &mut state,
+        |(n, text), class, index| {
+            let i = if class == 0 && !control { u64::MAX } else { index };
+            *n = pick(five, name, i).0;
+            text.clear();
+        },
+        |(n, text)| wordlist::push_word(*n, text),
+    )
+}
+
+/// Reading a backup phrase with a wrong checksum: a fixed phrase, or a phrase whose words after the
+/// first are random words of the same lengths as the words of the fixed phrase. The first word holds
+/// the version and is the same in both. Both classes are read up to the comparison of the checksums
+/// and give [`Error::MistypedPhrase`]; a random phrase that happens to be valid is drawn again.
+fn phrase_checksum(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let groups = words_by_length();
+    let mut fixed: Vec<(u16, String)> = Vec::new();
+    for i in 0..25u64 {
+        let mut bytes = [0u8; 8];
+        stream(name, u64::MAX - i, &mut bytes);
+        // The first word carries version 1 in its first three bits.
+        let n = if i == 0 {
+            (1 << 8) | u16::from(bytes[0])
+        } else {
+            (u64::from_be_bytes(bytes) % wordlist::COUNT as u64) as u16
+        };
+        let mut word = String::new();
+        wordlist::push_word(n, &mut word);
+        fixed.push((n, word));
+    }
+    let random_phrase = |index: u64| -> String {
+        let mut words: Vec<&str> = Vec::with_capacity(25);
+        words.push(&fixed[0].1);
+        for (i, (_, w)) in (1u64..).zip(&fixed[1..]) {
+            words.push(&pick(&groups[w.len()], name, (index << 5) | i).1);
+        }
+        words.join(" ")
+    };
+    let fixed_phrase: String = fixed
+        .iter()
+        .map(|(_, w)| w.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mistyped = |p: &str| matches!(MasterSecret::from_backup_phrase(p), Err(Error::MistypedPhrase));
+    assert!(
+        mistyped(&fixed_phrase),
+        "the fixed phrase must have a wrong checksum"
+    );
+    let mut phrase = String::with_capacity(25 * wordlist::MAX_LEN + 24);
+    measure(
+        name,
+        samples,
+        &mut phrase,
+        |p, class, index| {
+            p.clear();
+            if class == 0 && !control {
+                p.push_str(&fixed_phrase);
+            } else {
+                let mut draw = index;
+                let mut candidate = random_phrase(draw);
+                while !mistyped(&candidate) {
+                    draw = draw.wrapping_add(1 << 40);
+                    candidate = random_phrase(draw);
+                }
+                p.push_str(&candidate);
+            }
+        },
+        |p| MasterSecret::from_backup_phrase(p),
+    )
+}
+
+fn samples_of(test: &Test, base: usize) -> usize {
+    ((base as f64 * test.share) as usize).max(MIN_SAMPLES)
+}
+
+#[test]
+#[ignore = "takes hours, run by timing/run.sh on the timing computer of decision 0076"]
+#[expect(clippy::print_stdout, reason = "the results are read from the output")]
+fn timing() {
+    let base = std::env::var("QUANSIUM_TIMING_SAMPLES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(SAMPLES);
+    let filter = std::env::var("QUANSIUM_TIMING_FILTER").unwrap_or_default();
+    for test in TESTS.iter().filter(|t| t.name.contains(filter.as_str())) {
+        for control in [false, true] {
+            let outcome = (test.run)(test.name, samples_of(test, base), control);
+            std::println!("TIMING {}", outcome.json(test.name, control));
+        }
+    }
+}
+
+#[test]
+fn every_timing_test_runs() {
+    for test in TESTS {
+        for control in [false, true] {
+            let outcome = (test.run)(test.name, samples_of(test, SMOKE_SAMPLES), control);
+            assert!(outcome.samples >= MIN_SAMPLES, "{}", test.name);
+            assert!(outcome.max_t.is_finite(), "{}", test.name);
+            assert!(outcome.json(test.name, control).starts_with("{\"name\":"));
+        }
+    }
+}
+
+#[test]
+fn welch_detects_a_difference_and_crops_both_classes() {
+    let a: Vec<u64> = (0..100).map(|i| 100 + i % 7).collect();
+    let b: Vec<u64> = (0..100).map(|i| 200 + i % 7).collect();
+    let different = analyse(200, [a.clone(), b]);
+    assert!(different.max_t > THRESHOLD);
+    assert_eq!(different.median_ns, [103, 203]);
+    let same = analyse(200, [a.clone(), a]);
+    assert!(same.max_t < THRESHOLD);
+    assert!(welch(&[1.0], &[2.0, 3.0]).is_none());
+    assert!(welch(&[1.0, 1.0], &[1.0, 1.0]).is_none());
+}

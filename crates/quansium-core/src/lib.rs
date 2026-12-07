@@ -25,6 +25,8 @@ mod random;
 mod secret;
 mod sessions;
 mod signing;
+#[cfg(test)]
+mod timing;
 mod vault;
 #[cfg(test)]
 mod vectors;

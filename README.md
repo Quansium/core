@@ -14,6 +14,7 @@ The engine is built in phase 2, as described in the [design of Core](https://git
 | [`vectors`](vectors) | Test vectors of the specifications, produced by Core |
 | [`reference`](reference) | Reference implementation in Python that checks the test vectors |
 | [`fuzz`](fuzz) | Fuzz targets for the parsers of untrusted input |
+| [`timing`](timing) | Statistical timing tests of Core and of the evaluation on a dedicated machine |
 | [`typescript`](typescript) | The TypeScript package `@quansium/core`: the WebAssembly module and its wrapper |
 | [`evaluation`](evaluation) | Comparison of candidate libraries for ML-DSA, SLH-DSA, ML-KEM, ECDSA P-256 and symmetric primitives |
 

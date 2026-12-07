@@ -4,8 +4,8 @@
 //! builds on `quansium-verify` for the formats of the specifications and for verification.
 //!
 //! The crate is in development. It provides the secret types, the derivation of the public keys of
-//! account keys and of the recovery key, the backup phrase and the recovery phrase, the vault, and the
-//! signing of user operations, messages and recovery requests so far.
+//! account keys and of the recovery key, the backup phrase and the recovery phrase, the vault, the
+//! sessions, and the signing of user operations, messages and recovery requests.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -23,6 +23,7 @@ mod labels;
 mod phrase;
 mod random;
 mod secret;
+mod sessions;
 mod signing;
 mod vault;
 mod wordlist;
@@ -31,6 +32,7 @@ pub use derivation::{AccountKeyId, AccountPublicKey};
 pub use error::Error;
 pub use phrase::Phrase;
 pub use secret::{MasterSecret, RecoverySecret};
+pub use sessions::Sessions;
 pub use signing::sign_recovery_request;
 pub use vault::VAULT_LEN;
 

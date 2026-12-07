@@ -1,0 +1,34 @@
+{
+  "name": "@quansium/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Quansium Core compiled to WebAssembly, with a TypeScript wrapper",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Quansium/core.git",
+    "directory": "typescript"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./core.wasm": "./dist/core.wasm"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

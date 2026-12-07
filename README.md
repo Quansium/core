@@ -11,6 +11,7 @@ The engine is built in phase 2, as described in the [design of Core](https://git
 | [`crates/quansium-verify`](crates/quansium-verify) | Formats of the specifications and verification of signatures, without secret interfaces |
 | [`crates/quansium-core`](crates/quansium-core) | Key derivation, phrases, vault, sessions and signing |
 | [`crates/quansium-wasm`](crates/quansium-wasm) | Exports for WebAssembly, used only by the TypeScript package and not published |
+| [`typescript`](typescript) | The TypeScript package `@quansium/core`: the WebAssembly module and its wrapper |
 | [`evaluation`](evaluation) | Comparison of candidate libraries for ML-DSA, SLH-DSA, ML-KEM, ECDSA P-256 and symmetric primitives |
 
 ## Build
@@ -20,6 +21,15 @@ The toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml).
 ```sh
 cargo test --workspace --all-features
 cargo build --release -p quansium-wasm --target wasm32-unknown-unknown
+```
+
+The TypeScript package needs Node.js 22 or later. Its build compiles the module with cargo.
+
+```sh
+cd typescript
+npm ci --ignore-scripts
+npm run build
+npm test
 ```
 
 ## Disclaimer

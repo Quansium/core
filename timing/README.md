@@ -1,0 +1,97 @@
+# Timing tests
+
+Tools for the statistical timing tests of Core and the repeat of the timing tests of the library evaluation. They run on a desktop computer booted into Ubuntu Server from its own partition, as set in [decision 0076](https://github.com/Quansium/docs/blob/main/decisions/0076-timing-on-desktop.md). The machine has an AMD Ryzen 5 5500.
+
+| File | Description |
+| --- | --- |
+| [`setup.sh`](setup.sh) | One-time preparation of the machine |
+| [`run.sh`](run.sh) | One run of every timing test, with the results on a USB drive |
+| [`wasi.mjs`](wasi.mjs) | Runner of test programs built for `wasm32-wasip1` in Node.js |
+
+## Tests
+
+The tests of Core are in [`crates/quansium-core/src/timing.rs`](../crates/quansium-core/src/timing.rs). They follow the method of the [evaluation](../evaluation/README.md#timing-tests): two classes of inputs in a pseudorandom interleaved order, Welch's t-test on the full sample and on cropped samples, and a threshold of 4.5. Each test measures one internal step of Core and also runs as a control, in which both classes take the same kind of input.
+
+| Test | Classes |
+| --- | --- |
+| Account key derivation | A fixed or a random master secret |
+| P-256 private key reduction | A fixed or a random 48-byte input |
+| P-256 public key | A fixed or a random private key |
+| ECDSA P-256 signing | A fixed or a random private key, with the same digest |
+| SLH-DSA key generation | Fixed or random seeds of the recovery key |
+| AES-256-GCM tag check | A wrong first or a wrong last byte of the tag |
+| Word lookup | A fixed or a random word of five letters |
+| Word output | A fixed or a random word of five letters |
+| Phrase checksum | A fixed phrase or random words of the same lengths, both with a wrong checksum |
+
+ML-DSA-65 key generation and signing and Argon2id are not tested this way, because their running time depends on their input by design.
+
+The same test code runs natively and in WebAssembly. The WebAssembly build targets `wasm32-wasip1` and runs in Node.js through `wasi.mjs`, which Cargo starts as the runner of that target.
+
+## Preparation
+
+Once, with network access through USB tethering of a phone:
+
+```sh
+git clone https://github.com/Quansium/core.git
+cd core
+sudo timing/setup.sh
+sudo reboot
+```
+
+`setup.sh` downloads:
+
+* the packages `build-essential`, `ca-certificates`, `curl`, `git`, `python3`, `rustup` and `xz-utils` from Ubuntu;
+* the Rust toolchain of [`rust-toolchain.toml`](../rust-toolchain.toml) with the targets `wasm32-unknown-unknown` and `wasm32-wasip1`, through rustup;
+* Node.js 24.16.0 from nodejs.org, checked against a pinned SHA-256;
+* the crates of the three workspaces and the test vectors of the evaluation.
+
+It also makes the network of the phone start at boot, reserves the last processor core and its other hardware thread with `isolcpus`, `nohz_full` and `rcu_nocbs`, and masks services that run in the background, such as automatic updates and snapd.
+
+## A run
+
+Format the USB drive as exFAT and mount it:
+
+```sh
+sudo mkdir -p /mnt/results
+sudo mount -o uid=$(id -u),gid=$(id -g) /dev/sdX1 /mnt/results
+sudo timing/run.sh --check /mnt/results
+sudo timing/run.sh /mnt/results
+sudo umount /mnt/results
+```
+
+`lsblk` shows the name of the drive in place of `sdX1`. `--check` runs every step with few samples in a few minutes. A full run takes several hours.
+
+During the measurements `run.sh`:
+
+* takes the network down and stops cron, irqbalance and time synchronization;
+* turns frequency boost off, sets the `performance` governor and fixes the frequency of the reserved core;
+* takes the other hardware thread of the reserved core offline and moves interrupts to the other cores;
+* runs each test on the reserved core with the highest priority.
+
+The previous state comes back at the end, also after an error or Ctrl+C.
+
+Each run writes a new directory on the drive:
+
+| File | Content |
+| --- | --- |
+| `metadata.json` | Commit, processor, kernel parameters, frequency settings, Rust and Node.js versions |
+| `core-native-N.json` | Tests of Core, native, repetition N |
+| `core-wasm-N.json` | Tests of Core in WebAssembly in Node.js |
+| `evaluation-native-N.json` | Tests of the evaluation, native |
+| `evaluation-native-portable-N.json` | The same with the portable libcrux implementation |
+| `evaluation-wasm-N.json` | `evaluation/wasm/bench.mjs` in Node.js |
+| `*.log`, `log.txt` | Output of each step and the times of the steps |
+
+Each result of Core has the name of the test, whether it is a control, the number of samples, the largest absolute t, the medians of both classes in nanoseconds and whether t is above 4.5.
+
+## Single tests
+
+The tests of Core also run on any machine with Rust. They are the ignored test `timing::timing` of `quansium-core`, which `run.sh` starts with `cargo test --release` and the options `--ignored`, `--exact` and `--nocapture` of the test harness. In WebAssembly it adds `--target wasm32-wasip1` and sets `CARGO_TARGET_WASM32_WASIP1_RUNNER` to `node` with the absolute path of `wasi.mjs`, because Cargo starts the runner in the directory of the crate. Two variables change a run:
+
+| Variable | Effect |
+| --- | --- |
+| `QUANSIUM_TIMING_SAMPLES` | Samples of a test with a share of 1, one million by default |
+| `QUANSIUM_TIMING_FILTER` | Runs only the tests whose name contains this text, for example `word` |
+
+Results from a machine that runs other work are not meaningful.

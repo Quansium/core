@@ -214,3 +214,31 @@ jobs:
         run: npx --no-install playwright install --with-deps chromium firefox webkit
       - name: Test in Chromium, Firefox and WebKit
         run: npm run test:browsers
+
+  timing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: |
+          rustup toolchain install
+          rustup target add wasm32-wasip1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Check the scripts
+        run: shellcheck --severity=warning timing/setup.sh timing/run.sh
+      # The full tests run on the timing computer through timing/run.sh. Here they run with few
+      # samples, so that they keep working natively and in WebAssembly.
+      - name: Run the timing tests natively with few samples
+        env:
+          QUANSIUM_TIMING_SAMPLES: "200"
+        run: "cargo test --locked --release -p quansium-core --lib timing:: -- --include-ignored"
+      - name: Run the timing tests in WebAssembly in Node.js with few samples
+        env:
+          CARGO_TARGET_WASM32_WASIP1_RUNNER: node --no-warnings ${{ github.workspace }}/timing/wasi.mjs
+          QUANSIUM_TIMING_SAMPLES: "200"
+        run: "cargo test --locked --release -p quansium-core --lib --target wasm32-wasip1 timing:: -- --include-ignored"

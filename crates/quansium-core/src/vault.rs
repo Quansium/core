@@ -31,16 +31,16 @@ const AEAD_AES_256_GCM: u8 = 1;
 
 /// Parameters of Argon2id: memory in KiB, passes and lanes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Params {
-    m: u32,
-    t: u32,
-    p: u32,
+pub(crate) struct Params {
+    pub(crate) m: u32,
+    pub(crate) t: u32,
+    pub(crate) p: u32,
 }
 
 impl Params {
     /// The values written in version 1, the second recommended option of RFC 9106, Section 4, as set
     /// in decision 0026.
-    const WRITTEN: Self = Self {
+    pub(crate) const WRITTEN: Self = Self {
         m: 65_536,
         t: 3,
         p: 4,
@@ -111,7 +111,7 @@ impl MasterSecret {
 }
 
 /// Writes a vault with the given parameters, salt and nonce.
-fn seal(
+pub(crate) fn seal(
     secret: &MasterSecret,
     password: &[u8],
     params: Params,

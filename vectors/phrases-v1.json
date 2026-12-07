@@ -1,0 +1,163 @@
+{
+  "specification": "phrases",
+  "version": 1,
+  "description": "Backup phrases and recovery phrases with the secrets they encode, and phrases that are rejected where a phrase of the expected kind is parsed. Reasons follow the steps of parsing: other-wallet (step 1), word-count (2), unknown-word (3), unknown-version (4), mistyped and both-kinds (5), recovery-phrase-not-expected and backup-phrase-not-expected (6).",
+  "valid": [
+    {
+      "kind": "backup",
+      "secret": "0000000000000000000000000000000000000000000000000000000000000000",
+      "phrase": "cactus abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon actual virtual"
+    },
+    {
+      "kind": "backup",
+      "secret": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "phrase": "divide zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo yard brass"
+    },
+    {
+      "kind": "backup",
+      "secret": "455af737fe63b9a530f423aa83f9e6deb3750d57a2c63848ed8916af6597f596",
+      "phrase": "chunk foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree"
+    },
+    {
+      "kind": "backup",
+      "secret": "739e7bfa02c625dfb725f7f00aea256f618ea0ffa9963b359bb86cf2c498f141",
+      "phrase": "common oyster thank level middle fuel swear oak wrap april eye forward seek tube lemon play shuffle culture tape brass tortoise end judge alpha hire"
+    },
+    {
+      "kind": "recovery",
+      "secret": "0000000000000000000000000000000000000000000000000000000000000000",
+      "phrase": "cactus abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon absurd federal"
+    },
+    {
+      "kind": "recovery",
+      "secret": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "phrase": "divide zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo world grain"
+    },
+    {
+      "kind": "recovery",
+      "secret": "726f5780068b7e8347de66a85e1e9d73413f14b32ac168adc0bc56d20b3cbb40",
+      "phrase": "comic hungry rose accuse black trial physical kangaroo steak fun visual fresh list vanish flower prison code punch album between piano record frozen acquire nephew"
+    },
+    {
+      "kind": "recovery",
+      "secret": "3f59927ef8dfdf828a844e4033787080613404b2eddf793f5a77056f0bdc709b",
+      "phrase": "child flower negative sail sausage wealth earn bachelor siege cricket seminar cactus second doctor floor resist upset dismiss squirrel scout task saddle debate hole current"
+    }
+  ],
+  "invalid": [
+    {
+      "comment": "BIP-39 phrase of 12 words",
+      "phrase": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      "expected": "backup",
+      "reason": "other-wallet"
+    },
+    {
+      "comment": "BIP-39 phrase of 24 words",
+      "phrase": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
+      "expected": "recovery",
+      "reason": "other-wallet"
+    },
+    {
+      "comment": "BIP-39 phrase of 15 words",
+      "phrase": "abandon amount liar amount expire adjust cage candy arch gather drum bullet absurd math exhibit",
+      "expected": "backup",
+      "reason": "other-wallet"
+    },
+    {
+      "comment": "24 words, the last word of a backup phrase removed",
+      "phrase": "chunk foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag",
+      "expected": "backup",
+      "reason": "word-count"
+    },
+    {
+      "comment": "26 words, a backup phrase with a word added",
+      "phrase": "chunk foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree abandon",
+      "expected": "backup",
+      "reason": "word-count"
+    },
+    {
+      "comment": "1 word",
+      "phrase": "cactus",
+      "expected": "backup",
+      "reason": "word-count"
+    },
+    {
+      "comment": "No words",
+      "phrase": "",
+      "expected": "backup",
+      "reason": "word-count"
+    },
+    {
+      "comment": "A word that is not in the list",
+      "phrase": "chunk foot rifle zebra shuffle quansium observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree",
+      "expected": "backup",
+      "reason": "unknown-word"
+    },
+    {
+      "comment": "A word in capitals",
+      "phrase": "CHUNK foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree",
+      "expected": "backup",
+      "reason": "unknown-word"
+    },
+    {
+      "comment": "The first four letters of a word only",
+      "phrase": "chun foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree",
+      "expected": "backup",
+      "reason": "unknown-word"
+    },
+    {
+      "comment": "Version 0",
+      "phrase": "anger foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree",
+      "expected": "backup",
+      "reason": "unknown-version"
+    },
+    {
+      "comment": "Version 2",
+      "phrase": "emerge foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree",
+      "expected": "backup",
+      "reason": "unknown-version"
+    },
+    {
+      "comment": "Version 7",
+      "phrase": "trim foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree",
+      "expected": "recovery",
+      "reason": "unknown-version"
+    },
+    {
+      "comment": "The last word changed",
+      "phrase": "chunk foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag ahead",
+      "expected": "backup",
+      "reason": "mistyped"
+    },
+    {
+      "comment": "Two words swapped",
+      "phrase": "chunk foot rifle zebra shuffle olympic observe inspire spatial loop song response group express profit mention shove employ hobby east gain floor width flag agree",
+      "expected": "backup",
+      "reason": "mistyped"
+    },
+    {
+      "comment": "A phrase valid as both kinds",
+      "phrase": "cactus abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon draw boring ketchup",
+      "expected": "backup",
+      "reason": "both-kinds"
+    },
+    {
+      "comment": "A phrase valid as both kinds",
+      "phrase": "cactus abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon draw boring ketchup",
+      "expected": "recovery",
+      "reason": "both-kinds"
+    },
+    {
+      "comment": "A recovery phrase where a backup phrase is expected",
+      "phrase": "comic hungry rose accuse black trial physical kangaroo steak fun visual fresh list vanish flower prison code punch album between piano record frozen acquire nephew",
+      "expected": "backup",
+      "reason": "recovery-phrase-not-expected"
+    },
+    {
+      "comment": "A backup phrase where a recovery phrase is expected",
+      "phrase": "chunk foot rifle zebra shuffle olympic observe spatial inspire loop song response group express profit mention shove employ hobby east gain floor width flag agree",
+      "expected": "recovery",
+      "reason": "backup-phrase-not-expected"
+    }
+  ]
+}

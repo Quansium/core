@@ -100,7 +100,7 @@ impl MasterSecret {
     }
 
     /// Signs a user operation for the purpose with the random source of `rng`.
-    fn sign_operation_with<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+    pub(crate) fn sign_operation_with<F: FnMut(&mut [u8]) -> Result<(), Error>>(
         &self,
         key: &AccountKeyId,
         purpose: Purpose,
@@ -113,7 +113,7 @@ impl MasterSecret {
     }
 
     /// Signs `SHA-512(M)` for the purpose and returns the signature field after it has been verified.
-    fn sign_account<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+    pub(crate) fn sign_account<F: FnMut(&mut [u8]) -> Result<(), Error>>(
         &self,
         key: &AccountKeyId,
         purpose: Purpose,
@@ -188,7 +188,7 @@ pub fn sign_recovery_request(
 
 impl RecoverySecret {
     /// Signs the request with `slh_sign` of FIPS 205 and verifies the signature.
-    fn sign_recovery_request<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+    pub(crate) fn sign_recovery_request<F: FnMut(&mut [u8]) -> Result<(), Error>>(
         &self,
         chain_id: u64,
         account: &Address,
@@ -210,7 +210,7 @@ impl RecoverySecret {
 }
 
 /// `M' = Prefix || Label || u8(len(ctx)) || ctx || SHA-512(M)` of RFC 10073 for an account context.
-fn representative(context: &Context, message_sha512: &[u8; 64]) -> [u8; REPRESENTATIVE_LEN] {
+pub(crate) fn representative(context: &Context, message_sha512: &[u8; 64]) -> [u8; REPRESENTATIVE_LEN] {
     let mut out = [0; REPRESENTATIVE_LEN];
     let parts = PREFIX
         .iter()

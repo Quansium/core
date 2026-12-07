@@ -16,6 +16,7 @@
       core: await shared(),
       wasmUrl,
       wasmBytes: async () => new Uint8Array(await (await fetch(wasmUrl)).arrayBuffer()),
+      vectors: async (name) => (await fetch(new URL(`../../vectors/${name}-v1.json`, import.meta.url))).json(),
     };
     for (const [name, run] of tests) {
       const start = performance.now();

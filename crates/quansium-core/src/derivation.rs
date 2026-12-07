@@ -18,10 +18,10 @@ const VERSION: u8 = 1;
 const PURPOSE_ACCOUNT_KEY: u8 = 1;
 
 /// Algorithm ML-DSA-65.
-const ALGORITHM_MLDSA65: u8 = 1;
+pub(crate) const ALGORITHM_MLDSA65: u8 = 1;
 
 /// Algorithm ECDSA P-256.
-const ALGORITHM_ECDSA_P256: u8 = 2;
+pub(crate) const ALGORITHM_ECDSA_P256: u8 = 2;
 
 /// Algorithm SLH-DSA-SHA2-192s.
 const ALGORITHM_SLHDSA: u8 = 3;
@@ -30,7 +30,7 @@ const ALGORITHM_SLHDSA: u8 = 3;
 const INFO_LEN: usize = 19;
 
 /// Length of the input to the P-256 private key in bytes.
-const P256_INPUT_LEN: usize = 48;
+pub(crate) const P256_INPUT_LEN: usize = 48;
 
 /// `n - 1`, where `n` is the order of P-256.
 const ORDER_MINUS_ONE: NonZero<U256> = NonZero::<U256>::new_unwrap(U256::from_be_hex(
@@ -52,7 +52,7 @@ pub struct AccountKeyId {
 impl AccountKeyId {
     /// `info = u8(1) || u8(purpose) || u8(algorithm) || u64(chain ID) || u32(account index) ||
     /// u32(key index)` for the algorithm of a component of the account key, 19 bytes.
-    fn info(&self, algorithm: u8) -> [u8; INFO_LEN] {
+    pub(crate) fn info(&self, algorithm: u8) -> [u8; INFO_LEN] {
         let head = [VERSION, PURPOSE_ACCOUNT_KEY, algorithm];
         let chain = self.chain_id.to_be_bytes();
         let account = self.account_index.to_be_bytes();
@@ -127,7 +127,7 @@ impl MasterSecret {
         Ok(p256_private_key(&x))
     }
 
-    fn expand(&self, id: &AccountKeyId, algorithm: u8, okm: &mut [u8]) -> Result<(), Error> {
+    pub(crate) fn expand(&self, id: &AccountKeyId, algorithm: u8, okm: &mut [u8]) -> Result<(), Error> {
         Kdf::derive(labels::DERIVATION, self.as_bytes(), &id.info(algorithm), okm)
     }
 }
@@ -135,7 +135,7 @@ impl MasterSecret {
 /// `d = (x mod (n - 1)) + 1` of FIPS 186-5, Appendix A.2.1, as 32 big-endian bytes.
 ///
 /// The remainder of `crypto-bigint` takes the same time for every `x`, as required by CORE-103.
-fn p256_private_key(x: &[u8; P256_INPUT_LEN]) -> Zeroizing<[u8; 32]> {
+pub(crate) fn p256_private_key(x: &[u8; P256_INPUT_LEN]) -> Zeroizing<[u8; 32]> {
     let mut wide = U384::from_be_slice(x);
     let mut d = wide.rem(&ORDER_MINUS_ONE).wrapping_add(&U256::ONE);
     let mut encoded = d.to_be_bytes();

@@ -14,7 +14,7 @@ const ACCOUNT = new Uint8Array(20).fill(0x11);
 const HASH = new Uint8Array(32).fill(7);
 
 const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-const bytes = (text) => Uint8Array.from(text.replace(/^0x/, '').match(/../g), (pair) => parseInt(pair, 16));
+const bytes = (text) => Uint8Array.from(text.replace(/^0x/, '').match(/../g) ?? [], (pair) => parseInt(pair, 16));
 const ENTRY_POINT = bytes(ENTRY_POINT_V0_9);
 
 const OPERATION = {
@@ -67,6 +67,90 @@ function withFailingRandom(body) {
     if (own) Object.defineProperty(crypto, 'getRandomValues', own);
     else delete crypto.getRandomValues;
   }
+}
+
+// Error codes of the reasons in the vector files of core/vectors.
+const REASONS = {
+  'invalid-length': 1001,
+  'invalid-paymaster-signature-length': 1003,
+  'invalid-public-key': 1004,
+  'unsupported-version': 1005,
+  'invalid-signature-encoding': 1006,
+  'commitment-mismatch': 1007,
+  'key-mismatch': 1008,
+  'invalid-signature': 1009,
+  'other-wallet': 2003,
+  'word-count': 2004,
+  'unknown-word': 2005,
+  'mistyped': 2007,
+  'both-kinds': 2008,
+  'recovery-phrase-not-expected': 2009,
+  'backup-phrase-not-expected': 2010,
+  'cannot-open': 2012,
+};
+
+/** The error code of an invalid case, where unknown-version depends on the format. */
+function reasonCode(reason, format) {
+  if (reason === 'unknown-version') return format === 'vault' ? 2011 : 2006;
+  const code = REASONS[reason];
+  if (code === undefined) throw new Error(`unknown reason ${reason}`);
+  return code;
+}
+
+function rejects(body, reason, format, comment) {
+  try {
+    throwsCode(body, reasonCode(reason, format));
+  } catch (error) {
+    throw new Error(`${comment}: ${error.message}`);
+  }
+}
+
+function operationOf(op) {
+  return {
+    sender: bytes(op.sender),
+    nonce: bytes(op.nonce),
+    initCode: bytes(op.initCode),
+    callData: bytes(op.callData),
+    accountGasLimits: bytes(op.accountGasLimits),
+    preVerificationGas: bytes(op.preVerificationGas),
+    gasFees: bytes(op.gasFees),
+    paymasterAndData: bytes(op.paymasterAndData),
+  };
+}
+
+function verifySignature(core, c) {
+  if (c.purpose === 'message') {
+    core.verifyMessage(
+      bytes(c.signatureField),
+      bytes(c.commitment),
+      bytes(c.mldsaPublicKey),
+      BigInt(c.chainId),
+      bytes(c.account),
+      bytes(c.hash),
+    );
+  } else {
+    equal(c.operation.sender, c.account);
+    core.verifyOperation(
+      bytes(c.signatureField),
+      bytes(c.commitment),
+      bytes(c.mldsaPublicKey),
+      c.purpose,
+      BigInt(c.chainId),
+      bytes(c.entryPoint),
+      operationOf(c.operation),
+    );
+  }
+}
+
+function verifyRecovery(core, c) {
+  core.verifyRecoveryRequest(
+    bytes(c.recoveryPublicKey),
+    BigInt(c.chainId),
+    bytes(c.account),
+    BigInt(c.counter),
+    bytes(c.newCommitment),
+    bytes(c.signature),
+  );
 }
 
 export const tests = [
@@ -247,6 +331,92 @@ export const tests = [
       message = String(error);
     }
     ok(message.includes('HTTP 404'), `expected HTTP 404, got ${message}`);
+  }],
+
+  ['derives the keys of the key derivation vectors', async ({ core, vectors }) => {
+    const v = await vectors('key-derivation');
+    for (const c of v.accountKeys) {
+      const handle = core.restoreSession(c.backupPhrase);
+      const key = core.accountPublicKey(handle, {
+        chainId: BigInt(c.chainId),
+        accountIndex: c.accountIndex,
+        keyIndex: c.keyIndex,
+      });
+      equal(hex(key.mldsaPublicKey), c.mldsaPublicKey);
+      equal(hex(key.p256PublicKey), c.p256PublicKey);
+      equal(hex(key.commitment), c.commitment);
+      core.closeSession(handle);
+    }
+    for (const c of v.recoveryKeys) equal(hex(core.recoveryPublicKey(c.recoveryPhrase)), c.recoveryPublicKey);
+  }],
+
+  ['parses the phrases of the vectors', async ({ core, vectors }) => {
+    const v = await vectors('phrases');
+    const parse = (phrase, kind) =>
+      kind === 'backup' ? core.closeSession(core.restoreSession(phrase)) : core.recoveryPublicKey(phrase);
+    for (const c of v.valid) parse(c.phrase, c.kind);
+    for (const c of v.invalid) rejects(() => parse(c.phrase, c.expected), c.reason, 'phrases', c.comment);
+  }],
+
+  ['opens the vaults of the vectors', async ({ core, vectors }) => {
+    const v = await vectors('vault');
+    const password = (c) => new TextDecoder('utf-8', { fatal: true }).decode(bytes(c.password));
+    for (const c of v.valid) core.closeSession(core.openVault(bytes(c.vault), password(c)));
+    for (const c of v.invalid) {
+      rejects(() => core.openVault(bytes(c.vault), password(c)), c.reason, 'vault', c.comment);
+    }
+  }],
+
+  ['computes the values of the account key vectors', async ({ core, vectors }) => {
+    const v = await vectors('account-keys');
+    for (const c of v.accountKeys) {
+      equal(hex(core.keyCommitment(bytes(c.mldsaPublicKey), bytes(c.p256PublicKey))), c.commitment);
+    }
+    for (const c of v.recoveryKeys) equal(hex(core.recoveryKeyId(bytes(c.recoveryPublicKey))), c.id);
+    for (const c of v.salts) {
+      const recovery = c.recoveryPublicKey === null ? undefined : bytes(c.recoveryPublicKey);
+      equal(hex(core.accountSalt(bytes(c.commitment), recovery)), c.salt);
+    }
+    for (const c of v.addresses) {
+      equal(hex(core.create2Address(bytes(c.factory), bytes(c.salt), bytes(c.initCodeHash))), c.address);
+    }
+    const mldsa = bytes(v.accountKeys[0].mldsaPublicKey);
+    for (const c of v.invalidP256PublicKeys) {
+      rejects(() => core.keyCommitment(mldsa, bytes(c.p256PublicKey)), c.reason, 'account-keys', c.comment);
+    }
+    const p256 = bytes(v.accountKeys[0].p256PublicKey);
+    for (const c of v.invalidLengths) {
+      const body =
+        c.mldsaPublicKey !== undefined
+          ? () => core.keyCommitment(bytes(c.mldsaPublicKey), p256)
+          : () => core.recoveryKeyId(bytes(c.recoveryPublicKey));
+      rejects(body, c.reason, 'account-keys', c.comment);
+    }
+  }],
+
+  ['verifies the account signature vectors', async ({ core, vectors }) => {
+    const v = await vectors('account-signatures');
+    for (const c of v.signatures) {
+      verifySignature(core, c);
+      equal(hex(core.fieldCommitment(bytes(c.signatureField))), c.commitment);
+    }
+    for (const c of v.invalidSignatures) {
+      rejects(() => verifySignature(core, c), c.reason, 'account-signatures', c.comment);
+    }
+    const { handle } = core.createSession();
+    for (const c of v.invalidOperations) {
+      const sign = () => core.signOperation(handle, KEY, 'operation', bytes(c.entryPoint), operationOf(c.operation));
+      rejects(sign, c.reason, 'account-signatures', c.comment);
+    }
+    core.closeSession(handle);
+  }],
+
+  ['verifies the recovery request vectors', async ({ core, vectors }) => {
+    const v = await vectors('recovery-request');
+    for (const c of v.signatures) verifyRecovery(core, c);
+    for (const c of v.invalidSignatures) {
+      rejects(() => verifyRecovery(core, c), c.reason, 'recovery-request', c.comment);
+    }
   }],
 
   ['names the chains', () => {

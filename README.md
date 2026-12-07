@@ -12,6 +12,7 @@ The engine is built in phase 2, as described in the [design of Core](https://git
 | [`crates/quansium-core`](crates/quansium-core) | Key derivation, phrases, vault, sessions and signing |
 | [`crates/quansium-wasm`](crates/quansium-wasm) | Exports for WebAssembly, used only by the TypeScript package and not published |
 | [`vectors`](vectors) | Test vectors of the specifications, produced by Core |
+| [`reference`](reference) | Reference implementation in Python that checks the test vectors |
 | [`typescript`](typescript) | The TypeScript package `@quansium/core`: the WebAssembly module and its wrapper |
 | [`evaluation`](evaluation) | Comparison of candidate libraries for ML-DSA, SLH-DSA, ML-KEM, ECDSA P-256 and symmetric primitives |
 
@@ -36,6 +37,14 @@ npm run test:browsers
 ```
 
 The same tests run in Node.js and, through Playwright, in Chromium, Firefox and WebKit. CI runs them in Node.js 22, 24 and 26.
+
+The reference implementation needs Python 3.14. It checks the test vectors, which `cargo test` compares with the values of Core.
+
+```sh
+cd reference
+python -m pip install --require-hashes --only-binary :all: --no-deps -r requirements.txt
+python check_vectors.py
+```
 
 ## Disclaimer
 

@@ -46,7 +46,7 @@ sudo reboot
 * Node.js 24.16.0 from nodejs.org, checked against a pinned SHA-256;
 * the crates of the three workspaces and the test vectors of the evaluation.
 
-It also makes the network of the phone start at boot, reserves the last processor core and its other hardware thread with `isolcpus`, `nohz_full` and `rcu_nocbs`, and masks services that run in the background, such as automatic updates and snapd.
+It also makes the network of the phone start at boot, keeps the hardware clock in local time as Windows does, reserves the last processor core and its other hardware thread with `isolcpus`, `nohz_full` and `rcu_nocbs`, and masks services that run in the background, such as automatic updates and snapd.
 
 ## A run
 

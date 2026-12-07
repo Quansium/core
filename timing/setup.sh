@@ -76,6 +76,11 @@ for dir in "$repo" "$repo/evaluation" "$repo/evaluation/wasm"; do
 done
 as_user "$repo/evaluation" python3 vectors/fetch.py
 
+echo "== Hardware clock in local time"
+# Windows on the same computer reads the hardware clock as local time. Linux writes UTC to it by
+# default, which puts the clock of Windows off by the offset of the time zone after each boot of Linux.
+timedatectl set-local-rtc 1 --adjust-system-clock
+
 echo "== Processor core for the measurements"
 # The last core with its other hardware thread. The kernel keeps tasks, timer ticks and RCU
 # callbacks off it, and run.sh takes the other thread offline during the measurements.

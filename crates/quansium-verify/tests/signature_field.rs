@@ -251,3 +251,33 @@ fn malformed_fields_are_rejected() {
         Err(Error::InvalidSignatureEncoding)
     );
 }
+
+#[test]
+fn a_field_built_from_its_parts_equals_the_field_read_from_bytes() {
+    let key = Key::new(9);
+    let bytes = key.sign(&context(Purpose::Operation), &operation_sha512());
+    let field = SignatureField::try_from(&bytes[..]).unwrap();
+    let (r, s) = p256::ecdsa::Signature::from_der(&bytes[41_487..])
+        .unwrap()
+        .split_bytes();
+    let (r, s): ([u8; 32], [u8; 32]) = (r.into(), s.into());
+    let expanded = ExpandedKey::from_public_key(&key.mldsa_public);
+    let build = |r, s| SignatureField::new(&expanded, key.p256_public_key(), field.mldsa_signature(), r, s);
+    let built = build(r, s).unwrap();
+    assert_eq!(built, field);
+    assert_eq!(built.to_vec(), bytes);
+
+    // r and s must be in [1, n - 1].
+    let n: [u8; 32] = (0..32)
+        .map(|i| {
+            let hex = "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551";
+            u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()
+        })
+        .collect::<Vec<u8>>()
+        .try_into()
+        .unwrap();
+    assert_eq!(build([0; 32], s), Err(Error::InvalidSignatureEncoding));
+    assert_eq!(build(r, [0; 32]), Err(Error::InvalidSignatureEncoding));
+    assert_eq!(build(n, s), Err(Error::InvalidSignatureEncoding));
+    assert_eq!(build(r, n), Err(Error::InvalidSignatureEncoding));
+}

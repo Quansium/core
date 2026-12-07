@@ -37,6 +37,12 @@ pub enum Error {
     CannotOpenVault,
     /// There is not enough memory for Argon2id. Code 2013.
     OutOfMemory,
+    /// A signature did not pass the verification that Core runs before it releases a signature, as
+    /// required by CORE-109, so it was withheld. This marks a defect or a fault of the device. Code 2014.
+    SignatureNotVerified,
+    /// An error of `quansium-verify`, such as a user operation that cannot be encoded. Its code is the
+    /// code of that error, between 1000 and 1999.
+    Verify(quansium_verify::Error),
 }
 
 impl Error {
@@ -57,6 +63,8 @@ impl Error {
             Self::UnknownVaultVersion => 2011,
             Self::CannotOpenVault => 2012,
             Self::OutOfMemory => 2013,
+            Self::SignatureNotVerified => 2014,
+            Self::Verify(error) => error.code(),
         }
     }
 }
@@ -79,6 +87,8 @@ impl fmt::Display for Error {
                 "the vault cannot be opened, the password is wrong or the vault is damaged"
             }
             Self::OutOfMemory => "there is not enough memory for Argon2id",
+            Self::SignatureNotVerified => "the signature did not pass verification and was withheld",
+            Self::Verify(error) => return error.fmt(f),
         };
         f.write_str(message)
     }
@@ -86,12 +96,18 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
+impl From<quansium_verify::Error> for Error {
+    fn from(error: quansium_verify::Error) -> Self {
+        Self::Verify(error)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Error;
     use alloc::string::ToString;
 
-    const ALL: [Error; 13] = [
+    const ALL: [Error; 15] = [
         Error::Backend,
         Error::RandomSource,
         Error::OtherWalletPhrase,
@@ -105,15 +121,31 @@ mod tests {
         Error::UnknownVaultVersion,
         Error::CannotOpenVault,
         Error::OutOfMemory,
+        Error::SignatureNotVerified,
+        Error::Verify(quansium_verify::Error::FieldTooLong),
     ];
 
     #[test]
     fn codes_are_stable() {
-        let codes: [u16; 13] = ALL.map(Error::code);
+        let codes: [u16; 15] = ALL.map(Error::code);
         assert_eq!(
             codes,
             [
-                2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013
+                2001,
+                2002,
+                2003,
+                2004,
+                2005,
+                2006,
+                2007,
+                2008,
+                2009,
+                2010,
+                2011,
+                2012,
+                2013,
+                2014,
+                quansium_verify::Error::FieldTooLong.code()
             ]
         );
     }
@@ -126,5 +158,8 @@ mod tests {
             "a backup phrase was given where a recovery phrase is expected"
         );
         assert!(ALL.iter().all(|e| !e.to_string().is_empty()));
+        let inner = quansium_verify::Error::FieldTooLong;
+        assert_eq!(Error::from(inner), Error::Verify(inner));
+        assert_eq!(Error::Verify(inner).to_string(), inner.to_string());
     }
 }

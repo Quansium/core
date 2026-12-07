@@ -30,6 +30,13 @@ pub enum Error {
     UnexpectedRecoveryPhrase,
     /// A backup phrase was given where a recovery phrase is expected. Code 2010.
     UnexpectedBackupPhrase,
+    /// The vault has a version of its format other than 1. Code 2011.
+    UnknownVaultVersion,
+    /// The vault cannot be opened. The password is wrong or the vault is damaged, and the two cases are
+    /// not told apart, as set in decision 0026. Code 2012.
+    CannotOpenVault,
+    /// There is not enough memory for Argon2id. Code 2013.
+    OutOfMemory,
 }
 
 impl Error {
@@ -47,6 +54,9 @@ impl Error {
             Self::AmbiguousPhrase => 2008,
             Self::UnexpectedRecoveryPhrase => 2009,
             Self::UnexpectedBackupPhrase => 2010,
+            Self::UnknownVaultVersion => 2011,
+            Self::CannotOpenVault => 2012,
+            Self::OutOfMemory => 2013,
         }
     }
 }
@@ -64,6 +74,11 @@ impl fmt::Display for Error {
             Self::AmbiguousPhrase => "the phrase is valid as both a backup phrase and a recovery phrase",
             Self::UnexpectedRecoveryPhrase => "a recovery phrase was given where a backup phrase is expected",
             Self::UnexpectedBackupPhrase => "a backup phrase was given where a recovery phrase is expected",
+            Self::UnknownVaultVersion => "the vault has an unknown version",
+            Self::CannotOpenVault => {
+                "the vault cannot be opened, the password is wrong or the vault is damaged"
+            }
+            Self::OutOfMemory => "there is not enough memory for Argon2id",
         };
         f.write_str(message)
     }
@@ -76,7 +91,7 @@ mod tests {
     use super::Error;
     use alloc::string::ToString;
 
-    const ALL: [Error; 10] = [
+    const ALL: [Error; 13] = [
         Error::Backend,
         Error::RandomSource,
         Error::OtherWalletPhrase,
@@ -87,14 +102,19 @@ mod tests {
         Error::AmbiguousPhrase,
         Error::UnexpectedRecoveryPhrase,
         Error::UnexpectedBackupPhrase,
+        Error::UnknownVaultVersion,
+        Error::CannotOpenVault,
+        Error::OutOfMemory,
     ];
 
     #[test]
     fn codes_are_stable() {
-        let codes: [u16; 10] = ALL.map(Error::code);
+        let codes: [u16; 13] = ALL.map(Error::code);
         assert_eq!(
             codes,
-            [2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010]
+            [
+                2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013
+            ]
         );
     }
 

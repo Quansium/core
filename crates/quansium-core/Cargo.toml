@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+aes-gcm.workspace = true
+argon2.workspace = true
+# BLAKE2b of Argon2id erases its state when it is dropped, as the hashes below do.
+blake2 = { workspace = true, features = ["zeroize"] }
 crypto-bigint.workspace = true
 fips204.workspace = true
 fips205.workspace = true

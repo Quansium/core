@@ -1,0 +1,64 @@
+[package]
+name = "quansium-fuzz"
+description = "Fuzz targets of the parsers of untrusted input of Quansium Core"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# The fuzz targets build with their own pinned nightly toolchain and lock file, outside the workspace of
+# Core.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+quansium-core = { path = "../crates/quansium-core" }
+quansium-verify = { path = "../crates/quansium-verify" }
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "signature_field"
+path = "fuzz_targets/signature_field.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "public_keys"
+path = "fuzz_targets/public_keys.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "recovery_request"
+path = "fuzz_targets/recovery_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "user_operation"
+path = "fuzz_targets/user_operation.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "phrase"
+path = "fuzz_targets/phrase.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vault"
+path = "fuzz_targets/vault.rs"
+test = false
+doc = false
+bench = false

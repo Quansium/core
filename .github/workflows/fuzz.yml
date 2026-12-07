@@ -1,0 +1,35 @@
+name: fuzz
+
+# The long runs of the fuzz targets, set in the design of Core. Pull requests run each target for
+# 30 seconds in the job fuzz of the workflow ci.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [signature_field, public_keys, recovery_request, user_operation, phrase, vault]
+    defaults:
+      run:
+        working-directory: fuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install
+      - name: Install cargo-fuzz
+        run: cargo install --locked cargo-fuzz@0.13.2
+      - name: Check the lock file
+        run: cargo fetch --locked
+      - name: Run the target for 30 minutes
+        run: sh run.sh 1800 ${{ matrix.target }}

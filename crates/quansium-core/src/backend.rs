@@ -4,6 +4,7 @@
 //! is built, as required by CORE-204. The backends are the crates of decision 0031.
 
 use crate::Error;
+use crate::random::Rng;
 use alloc::vec::Vec;
 use zeroize::Zeroizing;
 
@@ -48,6 +49,62 @@ pub(crate) trait EcdsaP256KeyGen {
     /// The public key `d * G` of the private key `d`, a big-endian integer in `[1, n - 1]`, uncompressed.
     /// Returns `None` if `d` is not in that range.
     fn public_key(d: &[u8; 32]) -> Option<[u8; 65]>;
+}
+
+/// Length of an ML-DSA-65 signature in bytes.
+pub(crate) const MLDSA65_SIGNATURE_LEN: usize = 3_309;
+
+/// Length of an SLH-DSA-SHA2-192s signature in bytes.
+pub(crate) const SLHDSA_SIGNATURE_LEN: usize = 16_224;
+
+/// Signing with ML-DSA-65.
+pub(crate) trait MlDsa65Signer {
+    /// Hedged `ML-DSA.Sign` of FIPS 204, Algorithm 2, with the private key of the seed `xi`, the message
+    /// `message` and the context `ctx`. The 32 bytes of `rnd` come from `rng`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::RandomSource`] if `rng` fails, and [`Error::Backend`] if the backend gives up, as
+    /// `fips204` does after 814 attempts.
+    fn sign<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+        xi: &[u8; 32],
+        message: &[u8],
+        ctx: &[u8],
+        rng: &mut Rng<F>,
+    ) -> Result<[u8; MLDSA65_SIGNATURE_LEN], Error>;
+}
+
+/// Signing with SLH-DSA-SHA2-192s.
+pub(crate) trait SlhDsaSigner {
+    /// Hedged `slh_sign` of FIPS 205, Algorithm 22, with the private key of the seeds, the message
+    /// `message` and the context `ctx`. `opt_rand` comes from `rng`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::RandomSource`] if `rng` fails, and [`Error::Backend`] if the backend fails otherwise.
+    fn sign<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+        sk_seed: &[u8; SLHDSA_SEED_LEN],
+        sk_prf: &[u8; SLHDSA_SEED_LEN],
+        pk_seed: &[u8; SLHDSA_SEED_LEN],
+        message: &[u8],
+        ctx: &[u8],
+        rng: &mut Rng<F>,
+    ) -> Result<[u8; SLHDSA_SIGNATURE_LEN], Error>;
+}
+
+/// Signing with ECDSA on P-256.
+pub(crate) trait EcdsaP256Signer {
+    /// Signs the digest `digest` with the private key `d`, returning `(r, s)`. The nonce follows RFC
+    /// 6979 with SHA-256 and 32 bytes from `rng` as additional data, as in Section 3.6 of the RFC.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::RandomSource`] if `rng` fails, and [`Error::Backend`] if `d` is not in `[1, n - 1]`.
+    fn sign_prehash<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+        d: &[u8; 32],
+        digest: &[u8; 32],
+        rng: &mut Rng<F>,
+    ) -> Result<([u8; 32], [u8; 32]), Error>;
 }
 
 /// Length of a salt of Argon2id in this crate, in bytes.
@@ -160,6 +217,71 @@ impl EcdsaP256KeyGen for P256 {
     }
 }
 
+impl MlDsa65Signer for Fips204 {
+    fn sign<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+        xi: &[u8; 32],
+        message: &[u8],
+        ctx: &[u8],
+        rng: &mut Rng<F>,
+    ) -> Result<[u8; MLDSA65_SIGNATURE_LEN], Error> {
+        use fips204::ml_dsa_65::KG;
+        use fips204::traits::{KeyGen, Signer};
+
+        // The private key erases itself when it is dropped.
+        let (_public_key, private_key) = KG::keygen_from_seed(xi);
+        let signature = private_key.try_sign_with_rng(rng, message, ctx);
+        failure_of(rng, signature)
+    }
+}
+
+impl SlhDsaSigner for Fips205 {
+    fn sign<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+        sk_seed: &[u8; SLHDSA_SEED_LEN],
+        sk_prf: &[u8; SLHDSA_SEED_LEN],
+        pk_seed: &[u8; SLHDSA_SEED_LEN],
+        message: &[u8],
+        ctx: &[u8],
+        rng: &mut Rng<F>,
+    ) -> Result<[u8; SLHDSA_SIGNATURE_LEN], Error> {
+        use fips205::slh_dsa_sha2_192s::KG;
+        use fips205::traits::{KeyGen, Signer};
+
+        // The private key erases itself when it is dropped.
+        let (_public_key, private_key) = KG::keygen_from_seed(sk_seed, sk_prf, pk_seed);
+        let signature = private_key.try_sign_with_rng(rng, message, ctx, true);
+        failure_of(rng, signature)
+    }
+}
+
+impl EcdsaP256Signer for P256 {
+    fn sign_prehash<F: FnMut(&mut [u8]) -> Result<(), Error>>(
+        d: &[u8; 32],
+        digest: &[u8; 32],
+        rng: &mut Rng<F>,
+    ) -> Result<([u8; 32], [u8; 32]), Error> {
+        use p256::ecdsa::signature::hazmat::RandomizedPrehashSigner;
+        use p256::ecdsa::{Signature, SigningKey};
+
+        // The signing key erases itself when it is dropped.
+        let key = SigningKey::from_slice(d).map_err(|_| Error::Backend)?;
+        let signature: Result<Signature, _> = key.sign_prehash_with_rng(rng, digest);
+        let (r, s) = failure_of(rng, signature)?.split_bytes();
+        Ok((r.into(), s.into()))
+    }
+}
+
+/// The result of a signing backend, with [`Error::RandomSource`] if the generator failed during the call,
+/// whatever the backend returned, and [`Error::Backend`] for other failures.
+fn failure_of<T, E, F: FnMut(&mut [u8]) -> Result<(), Error>>(
+    rng: &Rng<F>,
+    result: Result<T, E>,
+) -> Result<T, Error> {
+    if rng.failed() {
+        return Err(Error::RandomSource);
+    }
+    result.map_err(|_| Error::Backend)
+}
+
 /// `argon2` 0.6.0.
 pub(crate) enum Argon2 {}
 
@@ -246,6 +368,7 @@ pub(crate) type Aead = AesGcm;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::random;
     use crate::tests::{P256_BASE_POINT, hex};
     use alloc::vec;
     use alloc::vec::Vec;
@@ -418,5 +541,116 @@ mod tests {
             }
         }
         assert_eq!((valid, invalid), (39, 27));
+    }
+
+    fn sha256(data: &[u8]) -> Vec<u8> {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(data).to_vec()
+    }
+
+    #[test]
+    fn ml_dsa_65_signs_the_wycheproof_vectors() {
+        // Deterministic signatures are those of hedged signing with an all-zero rnd, FIPS 204, Section 3.4.
+        let (mut valid, mut invalid) = (0, 0);
+        for fields in lines(include_str!("../tests/data/wycheproof-mldsa65-sign-seed.txt")) {
+            let [tc_id, result, seed, msg, ctx, rnd, sig] = fields[..] else {
+                panic!("malformed line");
+            };
+            let seed = <[u8; 32]>::try_from(hex(seed)).unwrap();
+            let rnd = hex(rnd);
+            let mut rng = Rng::new(random::fixed(&rnd));
+            let got = MlDsa65::sign(&seed, &hex(msg), &hex(ctx), &mut rng);
+            if result == "valid" {
+                assert_eq!(sha256(&got.unwrap()), hex(sig), "tcId {tc_id}");
+                valid += 1;
+            } else {
+                // A context longer than 255 bytes.
+                assert_eq!(got, Err(Error::Backend), "tcId {tc_id}");
+                invalid += 1;
+            }
+        }
+        assert_eq!((valid, invalid), (84, 1));
+    }
+
+    #[test]
+    fn slh_dsa_signs_the_acvp_vectors() {
+        let mut count = 0;
+        for fields in lines(include_str!("../tests/data/acvp-slhdsa-sha2-192s-siggen.txt")) {
+            let [tc_id, sk_seed, sk_prf, pk_seed, msg, ctx, addrnd, sig] = fields[..] else {
+                panic!("malformed line");
+            };
+            let seed = |text| <[u8; SLHDSA_SEED_LEN]>::try_from(hex(text)).unwrap();
+            let addrnd = hex(addrnd);
+            let mut rng = Rng::new(random::fixed(&addrnd));
+            let got = SlhDsa::sign(
+                &seed(sk_seed),
+                &seed(sk_prf),
+                &seed(pk_seed),
+                &hex(msg),
+                &hex(ctx),
+                &mut rng,
+            )
+            .unwrap();
+            assert_eq!(sha256(&got), hex(sig), "tcId {tc_id}");
+            count += 1;
+        }
+        assert_eq!(count, 7);
+    }
+
+    #[test]
+    fn ecdsa_p256_signs_the_independent_values() {
+        let mut count = 0;
+        for fields in lines(include_str!(
+            "../tests/data/ecdsa-p256-rfc6979-additional-data.txt"
+        )) {
+            let [d, digest, extra, r, s] = fields[..] else {
+                panic!("malformed line");
+            };
+            let extra = hex(extra);
+            let mut rng = Rng::new(random::fixed(&extra));
+            let got = EcdsaP256::sign_prehash(
+                &hex(d).try_into().unwrap(),
+                &hex(digest).try_into().unwrap(),
+                &mut rng,
+            )
+            .unwrap();
+            assert_eq!((got.0.to_vec(), got.1.to_vec()), (hex(r), hex(s)), "d {d}");
+            count += 1;
+        }
+        assert_eq!(count, 16);
+    }
+
+    #[test]
+    fn ecdsa_p256_rejects_private_keys_out_of_range() {
+        let n = hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+        for d in [[0; 32], n.try_into().unwrap()] {
+            let mut rng = Rng::new(random::fixed(&[]));
+            assert_eq!(
+                EcdsaP256::sign_prehash(&d, &[1; 32], &mut rng),
+                Err(Error::Backend)
+            );
+        }
+    }
+
+    #[test]
+    fn signers_report_a_failed_random_source() {
+        let mut rng = Rng::new(random::failing);
+        assert_eq!(
+            MlDsa65::sign(&[1; 32], b"m", b"", &mut rng),
+            Err(Error::RandomSource)
+        );
+        let mut rng = Rng::new(random::failing);
+        let seed = [1; SLHDSA_SEED_LEN];
+        assert_eq!(
+            SlhDsa::sign(&seed, &seed, &seed, b"m", b"", &mut rng),
+            Err(Error::RandomSource)
+        );
+        let mut one = [0; 32];
+        one[31] = 1;
+        let mut rng = Rng::new(random::failing);
+        assert_eq!(
+            EcdsaP256::sign_prehash(&one, &[1; 32], &mut rng),
+            Err(Error::RandomSource)
+        );
     }
 }

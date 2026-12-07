@@ -14,6 +14,33 @@ The files keep the seeds and the public keys of one test group each:
 * group 2 of ML-DSA-65, 25 tests;
 * group 5 of SLH-DSA-SHA2-192s, 10 tests.
 
+## acvp-slhdsa-sha2-192s-siggen.txt
+
+The 7 signature generation tests of group 57 of
+`gen-val/json-files/SLH-DSA-sigGen-FIPS205/internalProjection.json` of the ACVP-Server repository at the
+same commit 975de31eb83d87039ec88934fdc47d8c312b892d: SLH-DSA-SHA2-192s, hedged, through the external
+interface without prehash. The source file has the SHA-256 hash
+62b42e7c27fda5de8a94aba2943ae413b59b6ea08141f3bc035b1eceae235dba. Each line keeps the three seeds of the
+private key, the message, the context, the additional randomness and the SHA-256 hash of the signature.
+
+## wycheproof-mldsa65-sign-seed.txt
+
+The 85 tests of `testvectors_v1/mldsa_65_sign_seed_test.json` of Project Wycheproof at commit
+c0cfeee0654850a5f407628a00381e6e685227cd that sign through the external interface from a seed. The source
+file has the SHA-256 hash e26b2bb9ab8d45ed570ba6828c7e40b6fa3e1545bb8bc2c449c77531760133e0. The tests of
+the internal interface and those with a private key of the wrong length are left out, since the crate
+reaches neither. 84 tests are valid: 83 deterministic ones, which are hedged signing with an all-zero
+`rnd`, and one with a given `rnd`. The invalid test has a context of 256 bytes. Each line keeps the SHA-256
+hash of the signature instead of the signature.
+
+## ecdsa-p256-rfc6979-additional-data.txt
+
+16 ECDSA P-256 signatures of a SHA-256 digest with the additional data `k'` of RFC 6979, Section 3.6, of 32
+bytes, computed for this crate by a separate program written in plain Python from RFC 6979 and checked
+against the P-256 and SHA-256 signatures of RFC 6979, Appendix A.2.5. No published vectors use the
+additional data. Each signature was also verified by the program. One digest is larger than the group order
+and two lines have additional data of zero bytes and of 0xff bytes.
+
 ## wycheproof-hkdf-sha512.txt
 
 All 83 tests of `testvectors_v1/hkdf_sha512_test.json` of Project Wycheproof (C2SP/wycheproof) at commit

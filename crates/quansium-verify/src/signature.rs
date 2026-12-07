@@ -25,7 +25,7 @@ pub struct SignatureField<'a> {
     ecdsa_signature: EcdsaSignature,
 }
 
-impl SignatureField<'_> {
+impl<'a> SignatureField<'a> {
     /// Length of the shortest signature field in bytes.
     pub const MIN_LEN: usize = Self::FIXED_LEN + EcdsaSignature::MIN_DER_LEN;
 
@@ -34,6 +34,27 @@ impl SignatureField<'_> {
 
     /// Length of the field before the ECDSA signature.
     const FIXED_LEN: usize = 1 + ExpandedKey::LEN + P256PublicKey::LEN + MLDSA65_SIGNATURE_LEN;
+
+    /// Builds a signature field from its parts, for a signer. The ECDSA signature is given as `r` and `s`,
+    /// big-endian, and encoded in minimal DER.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidSignatureEncoding`] if `r` or `s` is not in `[1, n - 1]`.
+    pub fn new(
+        expanded_key: &'a ExpandedKey,
+        p256_public_key: P256PublicKey,
+        mldsa_signature: &'a [u8; MLDSA65_SIGNATURE_LEN],
+        r: [u8; 32],
+        s: [u8; 32],
+    ) -> Result<Self, Error> {
+        Ok(Self {
+            expanded_key: expanded_key.as_bytes(),
+            p256_public_key,
+            mldsa_signature,
+            ecdsa_signature: EcdsaSignature::from_scalars(r, s).ok_or(Error::InvalidSignatureEncoding)?,
+        })
+    }
 
     /// Returns the expanded ML-DSA-65 key `K`.
     #[must_use]

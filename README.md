@@ -30,7 +30,11 @@ cd typescript
 npm ci --ignore-scripts
 npm run build
 npm test
+npx playwright install chromium firefox webkit
+npm run test:browsers
 ```
+
+The same tests run in Node.js and, through Playwright, in Chromium, Firefox and WebKit. CI runs them in Node.js 22, 24 and 26.
 
 ## Disclaimer
 

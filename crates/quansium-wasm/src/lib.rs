@@ -42,6 +42,16 @@ impl Failure {
     }
 }
 
+impl core::fmt::Display for Failure {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Core(error) => error.fmt(f),
+            Self::Verify(error) => error.fmt(f),
+            Self::InvalidArgument => f.write_str("an argument of the call is not valid"),
+        }
+    }
+}
+
 impl From<quansium_core::Error> for Failure {
     fn from(error: quansium_core::Error) -> Self {
         Self::Core(error)
@@ -57,6 +67,97 @@ impl From<quansium_verify::Error> for Failure {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use quansium_core::Error as CoreError;
+    use quansium_verify::Error as VerifyError;
+    use std::string::ToString;
+
+    /// Every error that an export can return.
+    const ALL: [Failure; 26] = [
+        Failure::Verify(VerifyError::InvalidLength),
+        Failure::Verify(VerifyError::FieldTooLong),
+        Failure::Verify(VerifyError::InvalidPaymasterSignatureLength),
+        Failure::Verify(VerifyError::InvalidPublicKey),
+        Failure::Verify(VerifyError::UnsupportedVersion),
+        Failure::Verify(VerifyError::InvalidSignatureEncoding),
+        Failure::Verify(VerifyError::CommitmentMismatch),
+        Failure::Verify(VerifyError::KeyMismatch),
+        Failure::Verify(VerifyError::InvalidSignature),
+        Failure::Core(CoreError::Backend),
+        Failure::Core(CoreError::RandomSource),
+        Failure::Core(CoreError::OtherWalletPhrase),
+        Failure::Core(CoreError::InvalidWordCount),
+        Failure::Core(CoreError::UnknownWord),
+        Failure::Core(CoreError::UnknownPhraseVersion),
+        Failure::Core(CoreError::MistypedPhrase),
+        Failure::Core(CoreError::AmbiguousPhrase),
+        Failure::Core(CoreError::UnexpectedRecoveryPhrase),
+        Failure::Core(CoreError::UnexpectedBackupPhrase),
+        Failure::Core(CoreError::UnknownVaultVersion),
+        Failure::Core(CoreError::CannotOpenVault),
+        Failure::Core(CoreError::OutOfMemory),
+        Failure::Core(CoreError::SignatureNotVerified),
+        Failure::Core(CoreError::UnknownSession),
+        Failure::Core(CoreError::SessionsExhausted),
+        Failure::InvalidArgument,
+    ];
+
+    #[test]
+    fn the_typescript_messages_are_those_of_rust() {
+        // Lines of the form `  1001: 'message',` in the table of the wrapper.
+        let table: std::vec::Vec<(u32, &str)> = include_str!("../../../typescript/src/errors.ts")
+            .lines()
+            .filter_map(|line| {
+                let (code, message) = line.trim().split_once(": '")?;
+                Some((code.parse().ok()?, message.strip_suffix("',")?))
+            })
+            .collect();
+        let expected: std::vec::Vec<(u32, std::string::String)> = ALL
+            .iter()
+            .map(|failure| (failure.code(), failure.to_string()))
+            .collect();
+        assert_eq!(table.len(), expected.len());
+        for ((code, message), (expected_code, expected_message)) in table.iter().zip(&expected) {
+            assert_eq!(code, expected_code);
+            assert_eq!(message, expected_message);
+        }
+        let mut codes: std::vec::Vec<u32> = ALL.iter().map(|failure| failure.code()).collect();
+        codes.dedup();
+        assert_eq!(codes.len(), ALL.len());
+    }
+
+    #[test]
+    fn the_typescript_chains_are_those_of_rust() {
+        use quansium_verify::chains;
+        let file = include_str!("../../../typescript/src/chains.ts");
+        let value = |name: &str| {
+            let line = file
+                .lines()
+                .find(|line| line.starts_with(&std::format!("export const {name} = ")))
+                .unwrap();
+            line.split(" = ")
+                .nth(1)
+                .unwrap()
+                .trim_end_matches(';')
+                .replace('_', "")
+        };
+        assert_eq!(
+            value("ELYSIUM_MAINNET"),
+            std::format!("{}n", chains::ELYSIUM_MAINNET)
+        );
+        assert_eq!(
+            value("ELYSIUM_TESTNET"),
+            std::format!("{}n", chains::ELYSIUM_TESTNET)
+        );
+        let address: std::string::String = chains::ENTRY_POINT_V0_9
+            .as_bytes()
+            .iter()
+            .map(|b| std::format!("{b:02x}"))
+            .collect();
+        assert_eq!(
+            value("ENTRY_POINT_V0_9").to_lowercase(),
+            std::format!("'0x{address}'")
+        );
+    }
 
     #[test]
     fn statuses_are_the_codes_of_the_errors() {

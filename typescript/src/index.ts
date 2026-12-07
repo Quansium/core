@@ -1,0 +1,730 @@
+/**
+ * Quansium Core in WebAssembly.
+ *
+ * `Core.create()` compiles and instantiates the module once. Its methods are synchronous and run one at a
+ * time. Every error of Core is thrown as a {@link CoreError} with the numeric code of the Rust crates.
+ *
+ * Secret input, passwords and phrases, is copied into the memory of the instance, and the copies are
+ * erased by Core after the call. The byte arrays that the wrapper creates from such input are overwritten
+ * as well. Strings in the JavaScript heap cannot be overwritten, as stated in the design of Core.
+ *
+ * @packageDocumentation
+ */
+
+import { CoreError } from './errors.js';
+
+export { CoreError } from './errors.js';
+export { ELYSIUM_MAINNET, ELYSIUM_TESTNET, ENTRY_POINT_V0_9 } from './chains.js';
+
+/** Lengths of the formats, as in the Rust crates. */
+const PHRASE_CAPACITY = 256;
+const FIELD_CAPACITY = 41_559;
+const MLDSA_PUBLIC_KEY_LEN = 1_952;
+const P256_PUBLIC_KEY_LEN = 65;
+const RECOVERY_PUBLIC_KEY_LEN = 48;
+const RECOVERY_SIGNATURE_LEN = 16_224;
+const VAULT_LEN = 104;
+const ADDRESS_LEN = 20;
+const OPERATION_FIXED_LEN = 148;
+
+/** Largest number of bytes that `crypto.getRandomValues` fills in one call. */
+const RANDOM_PART = 65_536;
+
+const INVALID_LENGTH = 1001;
+const INVALID_ARGUMENT = 3001;
+
+/** Identifier of an account key, as defined in the specification of key derivation. */
+export interface AccountKeyId {
+  /** Chain ID, for example {@link ELYSIUM_TESTNET}. */
+  readonly chainId: bigint;
+  /** Index of the account, from 0 to 2^32 - 1. */
+  readonly accountIndex: number;
+  /** Index of the key of the account, from 0 to 2^32 - 1. */
+  readonly keyIndex: number;
+}
+
+/**
+ * A user operation of ERC-4337 without its signature, with the fields of `PackedUserOperation`.
+ * Numbers are 32 bytes in big-endian order.
+ */
+export interface UserOperation {
+  /** Account that sends the operation, 20 bytes. */
+  readonly sender: Uint8Array;
+  /** `nonce`, 32 bytes. */
+  readonly nonce: Uint8Array;
+  /** `initCode`. */
+  readonly initCode: Uint8Array;
+  /** `callData`. */
+  readonly callData: Uint8Array;
+  /** `accountGasLimits`, 32 bytes. */
+  readonly accountGasLimits: Uint8Array;
+  /** `preVerificationGas`, 32 bytes. */
+  readonly preVerificationGas: Uint8Array;
+  /** `gasFees`, 32 bytes. */
+  readonly gasFees: Uint8Array;
+  /** `paymasterAndData`. */
+  readonly paymasterAndData: Uint8Array;
+}
+
+/** Purpose of the signature of a user operation: an execution function or a configuration function. */
+export type OperationPurpose = 'operation' | 'configuration';
+
+/** Public keys of an account key. */
+export interface AccountPublicKey {
+  /** ML-DSA-65 public key, 1,952 bytes. */
+  readonly mldsaPublicKey: Uint8Array;
+  /** P-256 public key, 65 bytes, uncompressed. */
+  readonly p256PublicKey: Uint8Array;
+  /** Key commitment, 32 bytes, which the account stores. */
+  readonly commitment: Uint8Array;
+}
+
+/** A session with a new master secret and its backup phrase, which the wallet shows once. */
+export interface NewSession {
+  /** Handle of the session. */
+  readonly handle: number;
+  /** Backup phrase of 25 words. */
+  readonly backupPhrase: string;
+}
+
+/** A new recovery phrase and its recovery key. Core keeps no recovery secret. */
+export interface NewRecoveryPhrase {
+  /** Recovery phrase of 25 words. */
+  readonly recoveryPhrase: string;
+  /** Recovery public key, SLH-DSA-SHA2-192s, 48 bytes. */
+  readonly recoveryKey: Uint8Array;
+}
+
+/**
+ * Where the module comes from: a compiled module, its bytes, a response, or a URL. Without a source,
+ * `core.wasm` next to this file is loaded.
+ */
+export type ModuleSource = WebAssembly.Module | BufferSource | Response | URL;
+
+interface Exports {
+  readonly memory: WebAssembly.Memory;
+  alloc(len: number): number;
+  free(ptr: number, len: number): void;
+  session_create(handleOut: number, phraseOut: number, phraseLenOut: number): number;
+  session_restore(phrase: number, phraseLen: number, handleOut: number): number;
+  session_open_vault(vault: number, vaultLen: number, password: number, passwordLen: number, handleOut: number): number;
+  session_write_vault(handle: number, password: number, passwordLen: number, vaultOut: number): number;
+  session_close(handle: number): number;
+  session_close_all(): number;
+  session_account_public_key(
+    handle: number,
+    chainId: bigint,
+    accountIndex: number,
+    keyIndex: number,
+    mldsaOut: number,
+    p256Out: number,
+    commitmentOut: number,
+  ): number;
+  session_sign_operation(
+    handle: number,
+    chainId: bigint,
+    accountIndex: number,
+    keyIndex: number,
+    purpose: number,
+    entryPoint: number,
+    fixed: number,
+    initCode: number,
+    initCodeLen: number,
+    callData: number,
+    callDataLen: number,
+    paymasterAndData: number,
+    paymasterAndDataLen: number,
+    fieldOut: number,
+    fieldLenOut: number,
+  ): number;
+  session_sign_message(
+    handle: number,
+    chainId: bigint,
+    accountIndex: number,
+    keyIndex: number,
+    account: number,
+    hash: number,
+    fieldOut: number,
+    fieldLenOut: number,
+  ): number;
+  recovery_create(phraseOut: number, phraseLenOut: number, keyOut: number): number;
+  recovery_public_key(phrase: number, phraseLen: number, keyOut: number): number;
+  recovery_sign(
+    phrase: number,
+    phraseLen: number,
+    chainId: bigint,
+    account: number,
+    counter: bigint,
+    newKey: number,
+    signatureOut: number,
+  ): number;
+  key_commitment(mldsa: number, p256: number, out: number): number;
+  field_commitment(field: number, fieldLen: number, out: number): number;
+  verify_operation(
+    field: number,
+    fieldLen: number,
+    commitment: number,
+    mldsa: number,
+    purpose: number,
+    chainId: bigint,
+    entryPoint: number,
+    fixed: number,
+    initCode: number,
+    initCodeLen: number,
+    callData: number,
+    callDataLen: number,
+    paymasterAndData: number,
+    paymasterAndDataLen: number,
+  ): number;
+  verify_message(
+    field: number,
+    fieldLen: number,
+    commitment: number,
+    mldsa: number,
+    chainId: bigint,
+    account: number,
+    hash: number,
+  ): number;
+  verify_recovery_request(
+    recoveryKey: number,
+    chainId: bigint,
+    account: number,
+    counter: bigint,
+    newKey: number,
+    signature: number,
+    signatureLen: number,
+  ): number;
+  recovery_key_id(key: number, out: number): number;
+  account_salt(commitment: number, recoveryKey: number, out: number): number;
+  create2_address(deployer: number, salt: number, initCodeHash: number, out: number): number;
+}
+
+/** Buffers of one call in the memory of the instance, erased and released when the call ends. */
+class Frame {
+  readonly #exports: Exports;
+  readonly #buffers: Array<readonly [number, number]> = [];
+
+  constructor(exports: Exports) {
+    this.#exports = exports;
+  }
+
+  /** A zeroed buffer of `len` bytes, or the null pointer for no bytes. */
+  alloc(len: number): number {
+    if (len === 0) return 0;
+    const ptr = this.#exports.alloc(len);
+    if (ptr === 0) throw new RangeError('Core could not allocate memory');
+    this.#buffers.push([ptr, len]);
+    return ptr;
+  }
+
+  /** A buffer with a copy of `bytes`. */
+  input(bytes: Uint8Array): number {
+    const ptr = this.alloc(bytes.length);
+    this.view(ptr, bytes.length).set(bytes);
+    return ptr;
+  }
+
+  /** A buffer with a copy of `bytes`, which is then overwritten with zeros. */
+  secret(bytes: Uint8Array): number {
+    try {
+      return this.input(bytes);
+    } finally {
+      bytes.fill(0);
+    }
+  }
+
+  /** A buffer with `bytes`, which must have `len` bytes. */
+  fixed(bytes: Uint8Array, len: number): number {
+    if (!(bytes instanceof Uint8Array) || bytes.length !== len) throw new CoreError(INVALID_LENGTH);
+    return this.input(bytes);
+  }
+
+  view(ptr: number, len: number): Uint8Array {
+    return new Uint8Array(this.#exports.memory.buffer, ptr, len);
+  }
+
+  /** A copy of `len` bytes at `ptr`. */
+  read(ptr: number, len: number): Uint8Array {
+    return this.view(ptr, len).slice();
+  }
+
+  /** A number of 4 bytes in little-endian order at `ptr`. */
+  u32(ptr: number): number {
+    return new DataView(this.#exports.memory.buffer).getUint32(ptr, true);
+  }
+
+  /** Reads text from `len` bytes at `ptr` and overwrites the copy that was decoded. */
+  text(ptr: number, len: number): string {
+    const bytes = this.read(ptr, len);
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } finally {
+      bytes.fill(0);
+    }
+  }
+
+  release(): void {
+    for (const [ptr, len] of this.#buffers) this.#exports.free(ptr, len);
+    this.#buffers.length = 0;
+  }
+}
+
+/** Throws the error of a status other than 0. */
+function check(status: number): void {
+  if (status !== 0) throw new CoreError(status);
+}
+
+function u32(value: number): number {
+  if (!Number.isInteger(value) || value < 0 || value > 0xffff_ffff) throw new CoreError(INVALID_ARGUMENT);
+  return value;
+}
+
+function u64(value: bigint): bigint {
+  if (typeof value !== 'bigint' || value < 0n || value > 0xffff_ffff_ffff_ffffn) {
+    throw new CoreError(INVALID_ARGUMENT);
+  }
+  return value;
+}
+
+function purposeCode(purpose: OperationPurpose): number {
+  switch (purpose) {
+    case 'operation':
+      return 0;
+    case 'configuration':
+      return 1;
+    default:
+      throw new CoreError(INVALID_ARGUMENT);
+  }
+}
+
+/** UTF-8 bytes of a phrase or password. */
+function utf8(text: string): Uint8Array {
+  if (typeof text !== 'string') throw new CoreError(INVALID_ARGUMENT);
+  return new TextEncoder().encode(text);
+}
+
+/** The buffers of a user operation: the fixed fields in order and the three variable fields. */
+function operationBuffers(frame: Frame, operation: UserOperation): [number, number, number, number, number, number, number] {
+  const fields = [
+    [operation.sender, ADDRESS_LEN],
+    [operation.nonce, 32],
+    [operation.accountGasLimits, 32],
+    [operation.preVerificationGas, 32],
+    [operation.gasFees, 32],
+  ] as const;
+  const fixed = new Uint8Array(OPERATION_FIXED_LEN);
+  let at = 0;
+  for (const [bytes, len] of fields) {
+    if (!(bytes instanceof Uint8Array) || bytes.length !== len) throw new CoreError(INVALID_LENGTH);
+    fixed.set(bytes, at);
+    at += len;
+  }
+  return [
+    frame.input(fixed),
+    frame.input(operation.initCode),
+    operation.initCode.length,
+    frame.input(operation.callData),
+    operation.callData.length,
+    frame.input(operation.paymasterAndData),
+    operation.paymasterAndData.length,
+  ];
+}
+
+async function compile(source: ModuleSource): Promise<WebAssembly.Module> {
+  if (source instanceof WebAssembly.Module) return source;
+  if (source instanceof URL) {
+    if (source.protocol === 'file:') {
+      // Node.js has no fetch for files. The name is kept in a variable so that bundlers for browsers
+      // do not include the module.
+      const name = 'node:fs/promises';
+      const { readFile } = (await import(/* @vite-ignore */ name)) as {
+        readFile(path: URL): Promise<Uint8Array<ArrayBuffer>>;
+      };
+      return WebAssembly.compile(await readFile(source));
+    }
+    return compile(await fetch(source));
+  }
+  if (source instanceof Response) {
+    if (!source.ok) throw new Error(`Core could not load the module: HTTP ${source.status}`);
+    return WebAssembly.compile(await source.arrayBuffer());
+  }
+  return WebAssembly.compile(source);
+}
+
+function instantiate(module: WebAssembly.Module): Exports {
+  let memory: WebAssembly.Memory | undefined;
+  const imports = {
+    quansium: {
+      // Called by the custom backend of getrandom. Returns 0 on success, as set in decision 0043.
+      random_fill(ptr: number, len: number): number {
+        try {
+          if (memory === undefined) return 1;
+          for (let at = 0; at < len; at += RANDOM_PART) {
+            const part = new Uint8Array(memory.buffer, ptr + at, Math.min(RANDOM_PART, len - at));
+            globalThis.crypto.getRandomValues(part);
+          }
+          return 0;
+        } catch {
+          return 1;
+        }
+      },
+    },
+  };
+  const exports = new WebAssembly.Instance(module, imports).exports as unknown as Exports;
+  memory = exports.memory;
+  return exports;
+}
+
+/** Quansium Core in one WebAssembly instance. */
+export class Core {
+  readonly #module: WebAssembly.Module;
+  #exports: Exports;
+
+  private constructor(module: WebAssembly.Module) {
+    this.#module = module;
+    this.#exports = instantiate(module);
+  }
+
+  /**
+   * Compiles and instantiates the module. Without a source, `core.wasm` of the package is loaded.
+   */
+  static async create(source?: ModuleSource): Promise<Core> {
+    return new Core(await compile(source ?? new URL('./core.wasm', import.meta.url)));
+  }
+
+  /**
+   * Runs one call with its buffers. If the instance stops with a trap, it is replaced by a new one,
+   * so all sessions end, as set in the design of Core, and the error is thrown again.
+   */
+  #call<T>(body: (exports: Exports, frame: Frame) => T): T {
+    const exports = this.#exports;
+    const frame = new Frame(exports);
+    let trapped = false;
+    try {
+      return body(exports, frame);
+    } catch (error) {
+      if (error instanceof WebAssembly.RuntimeError) {
+        trapped = true;
+        this.#exports = instantiate(this.#module);
+      }
+      throw error;
+    } finally {
+      if (!trapped) frame.release();
+    }
+  }
+
+  /** Creates a new master secret in a new session and returns the handle and the backup phrase. */
+  createSession(): NewSession {
+    return this.#call((x, f) => {
+      const handle = f.alloc(4);
+      const phrase = f.alloc(PHRASE_CAPACITY);
+      const len = f.alloc(4);
+      check(x.session_create(handle, phrase, len));
+      return { handle: f.u32(handle), backupPhrase: f.text(phrase, f.u32(len)) };
+    });
+  }
+
+  /** Restores the master secret from the backup phrase in a new session and returns its handle. */
+  restoreSession(backupPhrase: string): number {
+    return this.#call((x, f) => {
+      const bytes = utf8(backupPhrase);
+      const len = bytes.length;
+      const phrase = f.secret(bytes);
+      const handle = f.alloc(4);
+      check(x.session_restore(phrase, len, handle));
+      return f.u32(handle);
+    });
+  }
+
+  /**
+   * Opens a vault with the password in a new session and returns its handle. The password is normalized
+   * to Normalization Form C, as the specification of the vault requires.
+   */
+  openVault(vault: Uint8Array, password: string): number {
+    return this.#call((x, f) => {
+      const v = f.input(vault);
+      const bytes = utf8(password.normalize('NFC'));
+      const len = bytes.length;
+      const p = f.secret(bytes);
+      const handle = f.alloc(4);
+      check(x.session_open_vault(v, vault.length, p, len, handle));
+      return f.u32(handle);
+    });
+  }
+
+  /** Writes the master secret of a session to a new vault of 104 bytes with the password. */
+  writeVault(handle: number, password: string): Uint8Array {
+    return this.#call((x, f) => {
+      const bytes = utf8(password.normalize('NFC'));
+      const len = bytes.length;
+      const p = f.secret(bytes);
+      const out = f.alloc(VAULT_LEN);
+      check(x.session_write_vault(u32(handle), p, len, out));
+      return f.read(out, VAULT_LEN);
+    });
+  }
+
+  /** Closes a session and erases its master secret. */
+  closeSession(handle: number): void {
+    this.#call((x) => check(x.session_close(u32(handle))));
+  }
+
+  /** Closes every session and erases the master secrets. */
+  closeAllSessions(): void {
+    this.#call((x) => check(x.session_close_all()));
+  }
+
+  /** Derives the public keys of an account key of a session. */
+  accountPublicKey(handle: number, key: AccountKeyId): AccountPublicKey {
+    return this.#call((x, f) => {
+      const mldsa = f.alloc(MLDSA_PUBLIC_KEY_LEN);
+      const p256 = f.alloc(P256_PUBLIC_KEY_LEN);
+      const commitment = f.alloc(32);
+      check(
+        x.session_account_public_key(
+          u32(handle),
+          u64(key.chainId),
+          u32(key.accountIndex),
+          u32(key.keyIndex),
+          mldsa,
+          p256,
+          commitment,
+        ),
+      );
+      return {
+        mldsaPublicKey: f.read(mldsa, MLDSA_PUBLIC_KEY_LEN),
+        p256PublicKey: f.read(p256, P256_PUBLIC_KEY_LEN),
+        commitment: f.read(commitment, 32),
+      };
+    });
+  }
+
+  /**
+   * Signs a user operation with an account key of a session and returns the signature field. The
+   * account is the `sender` of the operation, and `entryPoint` is the address of the EntryPoint, 20
+   * bytes.
+   */
+  signOperation(
+    handle: number,
+    key: AccountKeyId,
+    purpose: OperationPurpose,
+    entryPoint: Uint8Array,
+    operation: UserOperation,
+  ): Uint8Array {
+    return this.#call((x, f) => {
+      const code = purposeCode(purpose);
+      const e = f.fixed(entryPoint, ADDRESS_LEN);
+      const op = operationBuffers(f, operation);
+      const field = f.alloc(FIELD_CAPACITY);
+      const len = f.alloc(4);
+      check(
+        x.session_sign_operation(
+          u32(handle),
+          u64(key.chainId),
+          u32(key.accountIndex),
+          u32(key.keyIndex),
+          code,
+          e,
+          ...op,
+          field,
+          len,
+        ),
+      );
+      return f.read(field, f.u32(len));
+    });
+  }
+
+  /**
+   * Signs the 32 byte hash that an application passes to `isValidSignature` of ERC-1271, for the account
+   * (20 bytes), with an account key of a session, and returns the signature field.
+   */
+  signMessage(handle: number, key: AccountKeyId, account: Uint8Array, hash: Uint8Array): Uint8Array {
+    return this.#call((x, f) => {
+      const a = f.fixed(account, ADDRESS_LEN);
+      const h = f.fixed(hash, 32);
+      const field = f.alloc(FIELD_CAPACITY);
+      const len = f.alloc(4);
+      check(
+        x.session_sign_message(
+          u32(handle),
+          u64(key.chainId),
+          u32(key.accountIndex),
+          u32(key.keyIndex),
+          a,
+          h,
+          field,
+          len,
+        ),
+      );
+      return f.read(field, f.u32(len));
+    });
+  }
+
+  /** Creates a new recovery phrase and returns it with its recovery key. */
+  createRecoveryPhrase(): NewRecoveryPhrase {
+    return this.#call((x, f) => {
+      const phrase = f.alloc(PHRASE_CAPACITY);
+      const len = f.alloc(4);
+      const key = f.alloc(RECOVERY_PUBLIC_KEY_LEN);
+      check(x.recovery_create(phrase, len, key));
+      return { recoveryPhrase: f.text(phrase, f.u32(len)), recoveryKey: f.read(key, RECOVERY_PUBLIC_KEY_LEN) };
+    });
+  }
+
+  /** Derives the recovery key from the recovery phrase in one call, as set in decision 0075. */
+  recoveryPublicKey(recoveryPhrase: string): Uint8Array {
+    return this.#call((x, f) => {
+      const bytes = utf8(recoveryPhrase);
+      const len = bytes.length;
+      const phrase = f.secret(bytes);
+      const key = f.alloc(RECOVERY_PUBLIC_KEY_LEN);
+      check(x.recovery_public_key(phrase, len, key));
+      return f.read(key, RECOVERY_PUBLIC_KEY_LEN);
+    });
+  }
+
+  /**
+   * Signs a recovery request with the recovery phrase in one call, as set in decision 0075, and returns
+   * the SLH-DSA signature of 16,224 bytes. `newKey` is the key commitment of the new account key.
+   */
+  signRecoveryRequest(
+    recoveryPhrase: string,
+    chainId: bigint,
+    account: Uint8Array,
+    counter: bigint,
+    newKey: Uint8Array,
+  ): Uint8Array {
+    return this.#call((x, f) => {
+      const a = f.fixed(account, ADDRESS_LEN);
+      const k = f.fixed(newKey, 32);
+      const bytes = utf8(recoveryPhrase);
+      const len = bytes.length;
+      const phrase = f.secret(bytes);
+      const signature = f.alloc(RECOVERY_SIGNATURE_LEN);
+      check(x.recovery_sign(phrase, len, u64(chainId), a, u64(counter), k, signature));
+      return f.read(signature, RECOVERY_SIGNATURE_LEN);
+    });
+  }
+
+  /** Computes the key commitment of an ML-DSA-65 public key and a P-256 public key. */
+  keyCommitment(mldsaPublicKey: Uint8Array, p256PublicKey: Uint8Array): Uint8Array {
+    return this.#call((x, f) => {
+      const m = f.fixed(mldsaPublicKey, MLDSA_PUBLIC_KEY_LEN);
+      const p = f.fixed(p256PublicKey, P256_PUBLIC_KEY_LEN);
+      const out = f.alloc(32);
+      check(x.key_commitment(m, p, out));
+      return f.read(out, 32);
+    });
+  }
+
+  /** Reads a signature field and returns the key commitment of the keys it contains. */
+  fieldCommitment(field: Uint8Array): Uint8Array {
+    return this.#call((x, f) => {
+      const s = f.input(field);
+      const out = f.alloc(32);
+      check(x.field_commitment(s, field.length, out));
+      return f.read(out, 32);
+    });
+  }
+
+  /**
+   * Verifies the signature field of a user operation against the key commitment and the ML-DSA-65
+   * public key of the account. Returns if the signature is valid and throws a {@link CoreError}
+   * otherwise.
+   */
+  verifyOperation(
+    field: Uint8Array,
+    commitment: Uint8Array,
+    mldsaPublicKey: Uint8Array,
+    purpose: OperationPurpose,
+    chainId: bigint,
+    entryPoint: Uint8Array,
+    operation: UserOperation,
+  ): void {
+    this.#call((x, f) => {
+      const code = purposeCode(purpose);
+      const s = f.input(field);
+      const c = f.fixed(commitment, 32);
+      const m = f.fixed(mldsaPublicKey, MLDSA_PUBLIC_KEY_LEN);
+      const e = f.fixed(entryPoint, ADDRESS_LEN);
+      const op = operationBuffers(f, operation);
+      check(x.verify_operation(s, field.length, c, m, code, u64(chainId), e, ...op));
+    });
+  }
+
+  /**
+   * Verifies the signature field of an ERC-1271 message hash for the account. Returns if the signature is
+   * valid and throws a {@link CoreError} otherwise.
+   */
+  verifyMessage(
+    field: Uint8Array,
+    commitment: Uint8Array,
+    mldsaPublicKey: Uint8Array,
+    chainId: bigint,
+    account: Uint8Array,
+    hash: Uint8Array,
+  ): void {
+    this.#call((x, f) => {
+      const s = f.input(field);
+      const c = f.fixed(commitment, 32);
+      const m = f.fixed(mldsaPublicKey, MLDSA_PUBLIC_KEY_LEN);
+      const a = f.fixed(account, ADDRESS_LEN);
+      const h = f.fixed(hash, 32);
+      check(x.verify_message(s, field.length, c, m, u64(chainId), a, h));
+    });
+  }
+
+  /**
+   * Verifies the signature of a recovery request with the recovery key. Returns if the signature is valid
+   * and throws a {@link CoreError} otherwise.
+   */
+  verifyRecoveryRequest(
+    recoveryKey: Uint8Array,
+    chainId: bigint,
+    account: Uint8Array,
+    counter: bigint,
+    newKey: Uint8Array,
+    signature: Uint8Array,
+  ): void {
+    this.#call((x, f) => {
+      const r = f.fixed(recoveryKey, RECOVERY_PUBLIC_KEY_LEN);
+      const a = f.fixed(account, ADDRESS_LEN);
+      const k = f.fixed(newKey, 32);
+      const s = f.input(signature);
+      check(x.verify_recovery_request(r, u64(chainId), a, u64(counter), k, s, signature.length));
+    });
+  }
+
+  /** Computes the identifier of a recovery key in the event `RecoveryKeySet`. */
+  recoveryKeyId(recoveryKey: Uint8Array): Uint8Array {
+    return this.#call((x, f) => {
+      const r = f.fixed(recoveryKey, RECOVERY_PUBLIC_KEY_LEN);
+      const out = f.alloc(32);
+      check(x.recovery_key_id(r, out));
+      return f.read(out, 32);
+    });
+  }
+
+  /** Computes the salt of the address of an account, with or without a recovery key. */
+  accountSalt(commitment: Uint8Array, recoveryKey?: Uint8Array): Uint8Array {
+    return this.#call((x, f) => {
+      const c = f.fixed(commitment, 32);
+      const r = recoveryKey === undefined ? 0 : f.fixed(recoveryKey, RECOVERY_PUBLIC_KEY_LEN);
+      const out = f.alloc(32);
+      check(x.account_salt(c, r, out));
+      return f.read(out, 32);
+    });
+  }
+
+  /** Computes the address of a contract that `deployer` creates with `CREATE2`, as defined in EIP-1014. */
+  create2Address(deployer: Uint8Array, salt: Uint8Array, initCodeHash: Uint8Array): Uint8Array {
+    return this.#call((x, f) => {
+      const d = f.fixed(deployer, ADDRESS_LEN);
+      const s = f.fixed(salt, 32);
+      const h = f.fixed(initCodeHash, 32);
+      const out = f.alloc(ADDRESS_LEN);
+      check(x.create2_address(d, s, h, out));
+      return f.read(out, ADDRESS_LEN);
+    });
+  }
+}

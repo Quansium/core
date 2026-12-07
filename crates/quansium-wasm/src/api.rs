@@ -648,6 +648,44 @@ mod tests {
     }
 
     #[test]
+    fn values_equal_those_of_the_typescript_tests() {
+        // The same values are checked in WebAssembly by the tests of the TypeScript package, so native and
+        // WebAssembly builds agree, as required by CORE-203.
+        const BACKUP: &str = "cactus absurd avoid scissors anxiety gather lottery category door army half long cage bachelor another expect people blade school educate curtain scrub monitor lamp hire";
+        const RECOVERY: &str = "cactus absurd avoid scissors anxiety gather lottery category door army half long cage bachelor another expect people blade school educate curtain scrub monitor latin pigeon";
+        let hex = |bytes: &[u8]| {
+            bytes
+                .iter()
+                .map(|b| std::format!("{b:02x}"))
+                .collect::<std::string::String>()
+        };
+
+        let mut sessions = Sessions::new();
+        let handle = restore(&mut sessions, BACKUP.as_bytes()).unwrap();
+        let keys = keys(&sessions, handle);
+        assert_eq!(
+            hex(&keys.commitment),
+            "7ae82e612f1a033bc5e3e3642f74d711f7f92353d48172cfdb9769be5f83d1f0"
+        );
+        assert_eq!(
+            hex(&keys.p256),
+            "04cea7c8bc2ade6d2ef173b0244695f2f59e863ef9620d8b9e7e51dd5280a209d55401fabe5a56c3d206df1747ec3aeec40ae8e2633c77fffdac825ab152b19bab"
+        );
+        let mut recovery_key = [0; RECOVERY_PUBLIC_KEY_LEN];
+        recovery_public_key(RECOVERY.as_bytes(), &mut recovery_key).unwrap();
+        assert_eq!(
+            hex(&recovery_key),
+            "0bd890a199ff7d6460c0e386fa01c5880f151eca5d00657ef730c976362f2096c13b25e97bf6d199261a68492fb4c97f"
+        );
+        let mut salt = [0; 32];
+        account_salt(&keys.commitment, Some(&recovery_key), &mut salt);
+        assert_eq!(
+            hex(&salt),
+            "8fc6926f05368d1592f1c1f3171a239497b86f3166abafcdf133b5e1eb9f3ddb"
+        );
+    }
+
+    #[test]
     fn outputs_that_do_not_fit_are_rejected() {
         let mut out = [0; 2];
         assert_eq!(write(&[1, 2, 3], &mut out), Err(Failure::InvalidArgument));

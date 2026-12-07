@@ -156,5 +156,19 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build the module and the wrapper
         run: npm run build
-      - name: Test in Node.js
+      - name: Test in Node.js 24
         run: npm test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Test in Node.js 22
+        run: npm test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: Test in Node.js 26
+        run: npm test
+      - name: Install browsers
+        run: npx --no-install playwright install --with-deps chromium firefox webkit
+      - name: Test in Chromium, Firefox and WebKit
+        run: npm run test:browsers

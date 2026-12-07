@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tests of @quansium/core</title>
+</head>
+<body>
+<script type="module">
+  // Runs the tests of suite.mjs and publishes the results for browsers.mjs.
+  import { shared, tests } from './suite.mjs';
+
+  const wasmUrl = new URL('../dist/core.wasm', import.meta.url);
+  const results = [];
+  try {
+    const env = {
+      core: await shared(),
+      wasmUrl,
+      wasmBytes: async () => new Uint8Array(await (await fetch(wasmUrl)).arrayBuffer()),
+    };
+    for (const [name, run] of tests) {
+      const start = performance.now();
+      try {
+        await run(env);
+        results.push({ name, ok: true, ms: Math.round(performance.now() - start) });
+      } catch (error) {
+        results.push({ name, ok: false, error: String(error?.stack ?? error) });
+      }
+    }
+  } catch (error) {
+    results.push({ name: 'setup', ok: false, error: String(error?.stack ?? error) });
+  }
+  window.results = results;
+</script>
+</body>
+</html>

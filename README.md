@@ -11,6 +11,7 @@ The engine is built in phase 2, as described in the [design of Core](https://git
 | [`crates/quansium-verify`](crates/quansium-verify) | Formats of the specifications and verification of signatures, without secret interfaces |
 | [`crates/quansium-core`](crates/quansium-core) | Key derivation, phrases, vault, sessions and signing |
 | [`crates/quansium-wasm`](crates/quansium-wasm) | Exports for WebAssembly, used only by the TypeScript package and not published |
+| [`vectors`](vectors) | Test vectors of the specifications, produced by Core |
 | [`typescript`](typescript) | The TypeScript package `@quansium/core`: the WebAssembly module and its wrapper |
 | [`evaluation`](evaluation) | Comparison of candidate libraries for ML-DSA, SLH-DSA, ML-KEM, ECDSA P-256 and symmetric primitives |
 

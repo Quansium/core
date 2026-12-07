@@ -2,7 +2,8 @@
 //
 // Usage: node test/browsers.mjs [chromium] [firefox] [webkit]
 //
-// The package directory is served on a local port, so the module is loaded as an application loads it.
+// The package directory is served on a local port, so the module is loaded as an application loads it. The
+// test vectors of core/vectors are served under /vectors.
 
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -12,16 +13,23 @@ import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const vectors = fileURLToPath(new URL('../../vectors/', import.meta.url));
 const types = {
   '.html': 'text/html; charset=utf-8',
+  '.json': 'application/json',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
   '.wasm': 'application/wasm',
 };
 
 const server = createServer(async (request, response) => {
-  const path = normalize(join(root, decodeURIComponent(new URL(request.url, 'http://x').pathname)));
-  const allowed = [join(root, 'dist') + sep, join(root, 'test') + sep].some((dir) => path.startsWith(dir));
+  const pathname = decodeURIComponent(new URL(request.url, 'http://x').pathname);
+  const path = pathname.startsWith('/vectors/')
+    ? normalize(join(vectors, pathname.slice('/vectors/'.length)))
+    : normalize(join(root, pathname));
+  const allowed = [join(root, 'dist') + sep, join(root, 'test') + sep, normalize(vectors)].some((dir) =>
+    path.startsWith(dir),
+  );
   const type = types[extname(path)];
   if (!allowed || !type) {
     response.writeHead(404).end();

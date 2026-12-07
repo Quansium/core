@@ -17,6 +17,6 @@ core.closeSession(handle);
 * The methods are synchronous and run one at a time. Errors are thrown as `CoreError` with the numeric code of the Rust crates.
 * Sessions keep the master secret inside the WebAssembly instance and are reached through handles, as set in [decision 0044](https://github.com/Quansium/docs/blob/main/decisions/0044-session-handles.md).
 * Passwords and phrases are copied into the instance, and Core erases the copies after the call. JavaScript strings cannot be erased.
-* The tests in `test/suite.mjs` run in Node.js with `npm test` and in Chromium, Firefox and WebKit with `npm run test:browsers`.
+* The tests in `test/suite.mjs` run in Node.js with `npm test` and in Chromium, Firefox and WebKit with `npm run test:browsers`. They include the [test vectors](../vectors) of the repository.
 
 The design is described in the [design of Core](https://github.com/Quansium/docs/blob/main/architecture/core.md).

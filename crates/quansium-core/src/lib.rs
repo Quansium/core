@@ -13,7 +13,7 @@
 
 extern crate alloc;
 
-#[cfg(feature = "std")]
+#[cfg(any(test, feature = "std"))]
 extern crate std;
 
 mod backend;
@@ -26,6 +26,8 @@ mod secret;
 mod sessions;
 mod signing;
 mod vault;
+#[cfg(test)]
+mod vectors;
 mod wordlist;
 
 pub use derivation::{AccountKeyId, AccountPublicKey};

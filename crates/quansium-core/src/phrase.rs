@@ -53,7 +53,7 @@ impl Phrase {
 
 /// Kind of a phrase.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     /// Backup phrase, which encodes the master secret.
     Backup,
     /// Recovery phrase, which encodes the recovery secret.
@@ -161,7 +161,7 @@ fn generate(
 }
 
 /// Encodes `secret` as a phrase of `kind`.
-fn encode(kind: Kind, secret: &[u8; LEN]) -> Phrase {
+pub(crate) fn encode(kind: Kind, secret: &[u8; LEN]) -> Phrase {
     let check = Zeroizing::new(checksum(kind.label(), secret));
     let mut bits = (0..3)
         .rev()

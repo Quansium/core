@@ -3,6 +3,7 @@
 //! They erase their memory when they are dropped, through `zeroize`, and implement neither `Debug`,
 //! `Display` nor `Clone`, as required by CORE-102. No function returns their bytes.
 
+use alloc::boxed::Box;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 /// Length of the master secret and of the recovery secret in bytes.
@@ -37,6 +38,14 @@ impl MasterSecret {
     /// Returns the bytes of the master secret.
     pub(crate) const fn as_bytes(&self) -> &[u8; LEN] {
         &self.0
+    }
+
+    /// Moves the master secret to the heap. The bytes are copied into the allocation, and `self` is
+    /// erased when it is dropped at the end of the call, so no copy is left in the place it came from.
+    pub(crate) fn into_box(self) -> Box<Self> {
+        let mut boxed = Box::new(Self([0; LEN]));
+        boxed.0.copy_from_slice(&self.0);
+        boxed
     }
 }
 

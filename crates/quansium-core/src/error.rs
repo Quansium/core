@@ -40,6 +40,11 @@ pub enum Error {
     /// A signature did not pass the verification that Core runs before it releases a signature, as
     /// required by CORE-109, so it was withheld. This marks a defect or a fault of the device. Code 2014.
     SignatureNotVerified,
+    /// The session handle is not open: it was closed, or it was never returned by this instance. Code 2015.
+    UnknownSession,
+    /// The instance has returned every session handle up to `2^32 - 1`. Handles are not reused, so a new
+    /// instance is needed for further sessions. Code 2016.
+    SessionsExhausted,
     /// An error of `quansium-verify`, such as a user operation that cannot be encoded. Its code is the
     /// code of that error, between 1000 and 1999.
     Verify(quansium_verify::Error),
@@ -64,6 +69,8 @@ impl Error {
             Self::CannotOpenVault => 2012,
             Self::OutOfMemory => 2013,
             Self::SignatureNotVerified => 2014,
+            Self::UnknownSession => 2015,
+            Self::SessionsExhausted => 2016,
             Self::Verify(error) => error.code(),
         }
     }
@@ -88,6 +95,8 @@ impl fmt::Display for Error {
             }
             Self::OutOfMemory => "there is not enough memory for Argon2id",
             Self::SignatureNotVerified => "the signature did not pass verification and was withheld",
+            Self::UnknownSession => "the session is not open",
+            Self::SessionsExhausted => "the instance has no session handles left",
             Self::Verify(error) => return error.fmt(f),
         };
         f.write_str(message)
@@ -107,7 +116,7 @@ mod tests {
     use super::Error;
     use alloc::string::ToString;
 
-    const ALL: [Error; 15] = [
+    const ALL: [Error; 17] = [
         Error::Backend,
         Error::RandomSource,
         Error::OtherWalletPhrase,
@@ -122,12 +131,14 @@ mod tests {
         Error::CannotOpenVault,
         Error::OutOfMemory,
         Error::SignatureNotVerified,
+        Error::UnknownSession,
+        Error::SessionsExhausted,
         Error::Verify(quansium_verify::Error::FieldTooLong),
     ];
 
     #[test]
     fn codes_are_stable() {
-        let codes: [u16; 15] = ALL.map(Error::code);
+        let codes: [u16; 17] = ALL.map(Error::code);
         assert_eq!(
             codes,
             [
@@ -145,6 +156,8 @@ mod tests {
                 2012,
                 2013,
                 2014,
+                2015,
+                2016,
                 quansium_verify::Error::FieldTooLong.code()
             ]
         );

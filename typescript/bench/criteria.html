@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Success criteria of @quansium/core</title>
+</head>
+<body>
+<script type="module">
+  // Measures hybrid signing and verification of user operations, the success criteria of the Core
+  // requirements, and publishes the results for criteria.mjs. Each sample signs a different user
+  // operation, because the number of attempts of ML-DSA signing depends on the message.
+  import { Core, ELYSIUM_TESTNET, ENTRY_POINT_V0_9 } from '../dist/index.js';
+
+  const params = new URLSearchParams(location.search);
+  const samples = Number(params.get('samples') ?? 1000);
+  const warmup = Math.ceil(samples / 20);
+
+  const bytes = (text) => Uint8Array.from(text.replace(/^0x/, '').match(/../g), (pair) => parseInt(pair, 16));
+  const ENTRY_POINT = bytes(ENTRY_POINT_V0_9);
+  const KEY = { chainId: ELYSIUM_TESTNET, accountIndex: 0, keyIndex: 0 };
+  const operation = (i) => {
+    const nonce = new Uint8Array(32);
+    new DataView(nonce.buffer).setUint32(28, i);
+    return {
+      sender: new Uint8Array(20).fill(0x11),
+      nonce,
+      initCode: new Uint8Array(),
+      callData: new Uint8Array([0xb6, 0x1d, 0x27, 0xf6]),
+      accountGasLimits: new Uint8Array(32).fill(1),
+      preVerificationGas: new Uint8Array(32).fill(2),
+      gasFees: new Uint8Array(32).fill(3),
+      paymasterAndData: new Uint8Array(),
+    };
+  };
+
+  const summary = (times) => {
+    const sorted = [...times].sort((a, b) => a - b);
+    const at = (q) => sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
+    const round = (ms) => Math.round(ms * 1000) / 1000;
+    return { samples: times.length, p50_ms: round(at(0.5)), p95_ms: round(at(0.95)), max_ms: round(sorted.at(-1)) };
+  };
+
+  try {
+    let start = performance.now();
+    const core = await Core.create(new URL('../dist/core.wasm', import.meta.url));
+    const create_ms = performance.now() - start;
+    const { handle } = core.createSession();
+    const { mldsaPublicKey, commitment } = core.accountPublicKey(handle, KEY);
+
+    const fields = [];
+    const signing = [];
+    for (let i = 0; i < warmup + samples; i++) {
+      const op = operation(i);
+      start = performance.now();
+      const field = core.signOperation(handle, KEY, 'operation', ENTRY_POINT, op);
+      const ms = performance.now() - start;
+      if (i >= warmup) {
+        signing.push(ms);
+        fields.push([field, op]);
+      }
+    }
+
+    const verification = [];
+    for (let i = 0; i < warmup + samples; i++) {
+      const [field, op] = fields[i % samples];
+      start = performance.now();
+      core.verifyOperation(field, commitment, mldsaPublicKey, 'operation', ELYSIUM_TESTNET, ENTRY_POINT, op);
+      const ms = performance.now() - start;
+      if (i >= warmup) verification.push(ms);
+    }
+    core.closeSession(handle);
+
+    window.results = {
+      cross_origin_isolated: crossOriginIsolated,
+      create_ms: Math.round(create_ms * 1000) / 1000,
+      signing: summary(signing),
+      verification: summary(verification),
+    };
+  } catch (error) {
+    window.results = { error: String(error?.stack ?? error) };
+  }
+</script>
+</body>
+</html>

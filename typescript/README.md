@@ -18,5 +18,6 @@ core.closeSession(handle);
 * Sessions keep the master secret inside the WebAssembly instance and are reached through handles, as set in [decision 0044](https://github.com/Quansium/docs/blob/main/decisions/0044-session-handles.md).
 * Passwords and phrases are copied into the instance, and Core erases the copies after the call. JavaScript strings cannot be erased.
 * The tests in `test/suite.mjs` run in Node.js with `npm test` and in Chromium, Firefox and WebKit with `npm run test:browsers`. They include the [test vectors](../vectors) of the repository.
+* `node bench/criteria.mjs [samples] [output.json]` measures the success criteria of the [Core requirements](https://github.com/Quansium/docs/blob/main/requirements/core.md) in the three browsers: the 50th and 95th percentiles of hybrid signing and verification of user operations, and the size of the module with gzip and brotli. The results of the reference device are in [`timing/results`](../timing/results).
 
 The design is described in the [design of Core](https://github.com/Quansium/docs/blob/main/architecture/core.md).

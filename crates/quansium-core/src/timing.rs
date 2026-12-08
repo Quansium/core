@@ -14,10 +14,16 @@
 //! threshold marks noise of the machine rather than a dependence.
 //!
 //! [`timing`] runs every test with one million samples, or a share of them for slow steps, so that a
-//! run of every test natively takes about a quarter of an hour on the timing computer. It is ignored by
+//! run of every test natively takes about half an hour on the timing computer. It is ignored by
 //! default and runs on the timing computer of decision 0076, natively and in WebAssembly in Node.js,
 //! through `timing/run.sh`. [`every_timing_test_runs`] runs each test with a few samples in every test
 //! run, so the tests keep working.
+//!
+//! With `QUANSIUM_TIMING_DIAGNOSTICS=1`, [`timing`] also runs the [`DIAGNOSTICS`]. They separate a
+//! dependence of the code on its input from effects of the measurement and of the processor: the same
+//! measurement without the code under test, a short chain of multiplications that has no branches and
+//! no memory accesses that depend on the data, and steps of Core with two fixed inputs, with a zero
+//! input and without the reduction.
 //!
 //! Steps that are not tested here:
 //!
@@ -37,7 +43,7 @@ use crate::backend::{
     Aead, Aes256GcmAead, EcdsaP256, EcdsaP256KeyGen, EcdsaP256Signer, GCM_NONCE_LEN, GCM_TAG_LEN,
     SLHDSA_SEED_LEN, SlhDsa, SlhDsaKeyGen,
 };
-use crate::derivation::{P256_INPUT_LEN, p256_private_key};
+use crate::derivation::{ALGORITHM_ECDSA_P256, P256_INPUT_LEN, p256_private_key};
 use crate::random::Rng;
 use crate::{AccountKeyId, Error, MasterSecret, wordlist};
 
@@ -64,19 +70,28 @@ struct Test {
 /// Result of a test.
 struct Outcome {
     samples: usize,
-    max_t: f64,
+    /// The t value with the largest absolute value, positive when the first class is slower.
+    t: f64,
+    /// Mean of the first class minus mean of the second class, at the cropping of `t`.
+    mean_difference_ns: f64,
     median_ns: [u64; 2],
 }
 
 impl Outcome {
+    fn max_t(&self) -> f64 {
+        self.t.abs()
+    }
+
     fn json(&self, name: &str, control: bool) -> String {
         format!(
-            "{{\"name\":\"{name}\",\"control\":{control},\"samples\":{},\"max_t\":{:.2},\"median_ns\":[{},{}],\"over_threshold\":{}}}",
+            "{{\"name\":\"{name}\",\"control\":{control},\"samples\":{},\"max_t\":{:.2},\"t\":{:.2},\"mean_difference_ns\":{:.3},\"median_ns\":[{},{}],\"over_threshold\":{}}}",
             self.samples,
-            self.max_t,
+            self.max_t(),
+            self.t,
+            self.mean_difference_ns,
             self.median_ns[0],
             self.median_ns[1],
-            self.max_t > THRESHOLD
+            self.max_t() > THRESHOLD
         )
     }
 }
@@ -191,24 +206,28 @@ fn analyse(samples: usize, mut times: [Vec<u64>; 2]) -> Outcome {
     // Both classes are cropped at the same limits, taken from the pooled distribution.
     let mut pooled: Vec<u64> = times[0].iter().chain(&times[1]).copied().collect();
     pooled.sort_unstable();
-    let mut max_t: f64 = 0.0;
+    let mut largest = (0.0f64, 0.0f64);
     for percentile in [100.0, 99.0, 95.0, 90.0, 75.0, 50.0] {
         let index = ((pooled.len() as f64 * percentile / 100.0) as usize).min(pooled.len() - 1);
         let limit = pooled[index];
         let crop =
             |t: &Vec<u64>| -> Vec<f64> { t.iter().filter(|&&x| x <= limit).map(|&x| x as f64).collect() };
-        if let Some(t) = welch(&crop(&times[0]), &crop(&times[1])) {
-            max_t = max_t.max(t.abs());
+        if let Some((t, difference)) = welch(&crop(&times[0]), &crop(&times[1]))
+            && t.abs() > largest.0.abs()
+        {
+            largest = (t, difference);
         }
     }
     Outcome {
         samples,
-        max_t,
+        t: largest.0,
+        mean_difference_ns: largest.1,
         median_ns: [median(&times[0]), median(&times[1])],
     }
 }
 
-fn welch(a: &[f64], b: &[f64]) -> Option<f64> {
+/// Welch's t of `a` against `b`, and the difference of their means.
+fn welch(a: &[f64], b: &[f64]) -> Option<(f64, f64)> {
     if a.len() < 2 || b.len() < 2 {
         return None;
     }
@@ -216,7 +235,7 @@ fn welch(a: &[f64], b: &[f64]) -> Option<f64> {
     let variance = |x: &[f64], m: f64| x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (x.len() - 1) as f64;
     let (ma, mb) = (mean(a), mean(b));
     let denominator = (variance(a, ma) / a.len() as f64 + variance(b, mb) / b.len() as f64).sqrt();
-    (denominator > 0.0).then(|| (ma - mb) / denominator)
+    (denominator > 0.0).then(|| ((ma - mb) / denominator, ma - mb))
 }
 
 /// HKDF-SHA-512 and the reduction of the P-256 private key, for a fixed or a random master secret.
@@ -314,7 +333,8 @@ fn aes_gcm_tag(name: &'static str, samples: usize, control: bool) -> Outcome {
     let Ok(tag) = Aead::encrypt(&key, &nonce, &aad, &mut ciphertext) else {
         return Outcome {
             samples: 0,
-            max_t: f64::NAN,
+            t: f64::NAN,
+            mean_difference_ns: f64::NAN,
             median_ns: [0, 0],
         };
     };
@@ -392,62 +412,244 @@ fn word_output(name: &'static str, samples: usize, control: bool) -> Outcome {
     )
 }
 
-/// Reading a backup phrase with a wrong checksum: a fixed phrase, or a phrase whose words after the
-/// first are random words of the same lengths as the words of the fixed phrase. The first word holds
-/// the version and is the same in both. Both classes are read up to the comparison of the checksums
-/// and give [`Error::MistypedPhrase`]; a random phrase that happens to be valid is drawn again.
-fn phrase_checksum(name: &'static str, samples: usize, control: bool) -> Outcome {
-    let groups = words_by_length();
-    let mut fixed: Vec<(u16, String)> = Vec::new();
-    for i in 0..25u64 {
-        let mut bytes = [0u8; 8];
-        stream(name, u64::MAX - i, &mut bytes);
-        // The first word carries version 1 in its first three bits.
-        let n = if i == 0 {
-            (1 << 8) | u16::from(bytes[0])
-        } else {
-            (u64::from_be_bytes(bytes) % wordlist::COUNT as u64) as u16
-        };
-        let mut word = String::new();
-        wordlist::push_word(n, &mut word);
-        fixed.push((n, word));
-    }
-    let random_phrase = |index: u64| -> String {
-        let mut words: Vec<&str> = Vec::with_capacity(25);
-        words.push(&fixed[0].1);
-        for (i, (_, w)) in (1u64..).zip(&fixed[1..]) {
-            words.push(&pick(&groups[w.len()], name, (index << 5) | i).1);
+/// Label of the phrases of [`phrase_checksum`] and [`phrase_two_fixed`], so that both use the same fixed
+/// phrase.
+const PHRASES: &str = "phrase checksum";
+
+/// A fixed backup phrase with a wrong checksum, and random phrases with a wrong checksum whose words
+/// after the first are random words of the same lengths as the words of the fixed phrase. The first
+/// word holds the version and is the same in all of them.
+struct Phrases {
+    groups: Vec<Vec<(u16, String)>>,
+    fixed: Vec<(u16, String)>,
+}
+
+impl Phrases {
+    fn new() -> Self {
+        let mut fixed: Vec<(u16, String)> = Vec::new();
+        for i in 0..25u64 {
+            let mut bytes = [0u8; 8];
+            stream(PHRASES, u64::MAX - i, &mut bytes);
+            // The first word carries version 1 in its first three bits.
+            let n = if i == 0 {
+                (1 << 8) | u16::from(bytes[0])
+            } else {
+                (u64::from_be_bytes(bytes) % wordlist::COUNT as u64) as u16
+            };
+            let mut word = String::new();
+            wordlist::push_word(n, &mut word);
+            fixed.push((n, word));
         }
-        words.join(" ")
-    };
-    let fixed_phrase: String = fixed
-        .iter()
-        .map(|(_, w)| w.as_str())
-        .collect::<Vec<_>>()
-        .join(" ");
-    let mistyped = |p: &str| matches!(MasterSecret::from_backup_phrase(p), Err(Error::MistypedPhrase));
-    assert!(
-        mistyped(&fixed_phrase),
-        "the fixed phrase must have a wrong checksum"
-    );
+        let phrases = Self {
+            groups: words_by_length(),
+            fixed,
+        };
+        assert!(
+            Self::mistyped(&phrases.fixed()),
+            "the fixed phrase must have a wrong checksum"
+        );
+        phrases
+    }
+
+    fn mistyped(phrase: &str) -> bool {
+        matches!(
+            MasterSecret::from_backup_phrase(phrase),
+            Err(Error::MistypedPhrase)
+        )
+    }
+
+    fn fixed(&self) -> String {
+        self.fixed
+            .iter()
+            .map(|(_, w)| w.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// The random phrase of `index`. A random phrase that happens to be valid is drawn again.
+    fn random(&self, index: u64) -> String {
+        let mut draw = index;
+        loop {
+            let mut words: Vec<&str> = Vec::with_capacity(25);
+            words.push(&self.fixed[0].1);
+            for (i, (_, w)) in (1u64..).zip(&self.fixed[1..]) {
+                words.push(&pick(&self.groups[w.len()], PHRASES, (draw << 5) | i).1);
+            }
+            let phrase = words.join(" ");
+            if Self::mistyped(&phrase) {
+                return phrase;
+            }
+            draw = draw.wrapping_add(1 << 40);
+        }
+    }
+}
+
+/// Reading a backup phrase with a wrong checksum: the fixed phrase of [`Phrases`] or a random one. Both
+/// classes are read up to the comparison of the checksums and give [`Error::MistypedPhrase`]. Both
+/// classes draw a random phrase before each measurement, so that the work before the measurement is
+/// the same.
+fn phrase_checksum(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let phrases = Phrases::new();
+    let fixed = phrases.fixed();
     let mut phrase = String::with_capacity(25 * wordlist::MAX_LEN + 24);
     measure(
         name,
         samples,
         &mut phrase,
         |p, class, index| {
+            let random = phrases.random(index);
             p.clear();
-            if class == 0 && !control {
-                p.push_str(&fixed_phrase);
-            } else {
-                let mut draw = index;
-                let mut candidate = random_phrase(draw);
-                while !mistyped(&candidate) {
-                    draw = draw.wrapping_add(1 << 40);
-                    candidate = random_phrase(draw);
+            p.push_str(if class == 0 && !control { &fixed } else { &random });
+        },
+        |p| MasterSecret::from_backup_phrase(p),
+    )
+}
+
+/// Diagnostic tests, run by [`timing`] with `QUANSIUM_TIMING_DIAGNOSTICS=1`. Each of them, like the
+/// tests, also runs as a control in which both classes take the input of the second class.
+const DIAGNOSTICS: &[Test] = &[
+    Test {
+        name: "measurement only",
+        share: 1.0,
+        run: measurement_only,
+    },
+    Test {
+        name: "multiplication chain",
+        share: 1.0,
+        run: multiplication_chain,
+    },
+    Test {
+        name: "HKDF-SHA-512 of an account key",
+        share: 1.0,
+        run: hkdf_only,
+    },
+    Test {
+        name: "P-256 private key reduction, two fixed inputs",
+        share: 1.0,
+        run: reduction_two_fixed,
+    },
+    Test {
+        name: "P-256 private key reduction, zero or random input",
+        share: 1.0,
+        run: reduction_zero,
+    },
+    Test {
+        name: "phrase checksum, two fixed phrases",
+        share: 0.2,
+        run: phrase_two_fixed,
+    },
+];
+
+/// The measurement of [`reduction`] with an operation that only returns its input.
+fn measurement_only(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut x = [0u8; P256_INPUT_LEN];
+    measure(
+        name,
+        samples,
+        &mut x,
+        |x, class, index| *x = input(name, class, index, control),
+        |x| *x,
+    )
+}
+
+/// 384 dependent 64-bit multiplications of a fixed or a random input, without branches and without
+/// memory accesses that depend on the input, taking about as long as [`reduction`].
+fn multiplication_chain(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut x = [0u8; P256_INPUT_LEN];
+    measure(
+        name,
+        samples,
+        &mut x,
+        |x, class, index| *x = input(name, class, index, control),
+        |x| {
+            let (chunks, _) = x.as_chunks::<8>();
+            let (mut low, mut high) = (0u64, 0u64);
+            for _ in 0..64 {
+                for chunk in chunks {
+                    let v = u64::from_le_bytes(*chunk);
+                    let product = u128::from(low ^ v) * u128::from(v | 1);
+                    low = product as u64;
+                    high = high.wrapping_add((product >> 64) as u64);
                 }
-                p.push_str(&candidate);
             }
+            (low, high)
+        },
+    )
+}
+
+/// HKDF-SHA-512 of the input of the P-256 private key, without the reduction, for a fixed or a random
+/// master secret.
+fn hkdf_only(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let id = AccountKeyId {
+        chain_id: 1,
+        account_index: 0,
+        key_index: 0,
+    };
+    let mut secret = MasterSecret::from_bytes([0; 32]);
+    measure(
+        name,
+        samples,
+        &mut secret,
+        |s, class, index| *s = MasterSecret::from_bytes(input(name, class, index, control)),
+        |s| {
+            let mut x = [0u8; P256_INPUT_LEN];
+            s.expand(&id, ALGORITHM_ECDSA_P256, &mut x).map(|()| x)
+        },
+    )
+}
+
+/// [`reduction`] of two different fixed inputs. Both classes compute a random input before each
+/// measurement, so that the work before the measurement is the same.
+fn reduction_two_fixed(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let first: [u8; P256_INPUT_LEN] = input(name, 0, 0, false);
+    let second: [u8; P256_INPUT_LEN] = input(name, 1, 0, false);
+    let mut x = [0u8; P256_INPUT_LEN];
+    measure(
+        name,
+        samples,
+        &mut x,
+        |x, class, index| {
+            black_box(input::<P256_INPUT_LEN>(name, 1, index, false));
+            *x = if class == 0 && !control { first } else { second };
+        },
+        |x| p256_private_key(x),
+    )
+}
+
+/// [`reduction`] of an input of zero bytes or a random input.
+fn reduction_zero(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut x = [0u8; P256_INPUT_LEN];
+    measure(
+        name,
+        samples,
+        &mut x,
+        |x, class, index| {
+            let random = input(name, 1, index, false);
+            *x = if class == 0 && !control {
+                [0; P256_INPUT_LEN]
+            } else {
+                random
+            };
+        },
+        |x| p256_private_key(x),
+    )
+}
+
+/// [`phrase_checksum`] of two different fixed phrases: the fixed phrase of [`Phrases`] and one random
+/// phrase drawn once.
+fn phrase_two_fixed(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let phrases = Phrases::new();
+    let first = phrases.fixed();
+    let second = phrases.random(1 << 30);
+    let mut phrase = String::with_capacity(25 * wordlist::MAX_LEN + 24);
+    measure(
+        name,
+        samples,
+        &mut phrase,
+        |p, class, index| {
+            black_box(phrases.random(index));
+            p.clear();
+            p.push_str(if class == 0 && !control { &first } else { &second });
         },
         |p| MasterSecret::from_backup_phrase(p),
     )
@@ -466,7 +668,9 @@ fn timing() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(SAMPLES);
     let filter = std::env::var("QUANSIUM_TIMING_FILTER").unwrap_or_default();
-    for test in TESTS.iter().filter(|t| t.name.contains(filter.as_str())) {
+    let diagnostics = std::env::var("QUANSIUM_TIMING_DIAGNOSTICS").is_ok_and(|v| v == "1");
+    let tests = TESTS.iter().chain(if diagnostics { DIAGNOSTICS } else { &[] });
+    for test in tests.filter(|t| t.name.contains(filter.as_str())) {
         for control in [false, true] {
             let outcome = (test.run)(test.name, samples_of(test, base), control);
             std::println!("TIMING {}", outcome.json(test.name, control));
@@ -476,11 +680,12 @@ fn timing() {
 
 #[test]
 fn every_timing_test_runs() {
-    for test in TESTS {
+    for test in TESTS.iter().chain(DIAGNOSTICS) {
         for control in [false, true] {
             let outcome = (test.run)(test.name, samples_of(test, SMOKE_SAMPLES), control);
             assert!(outcome.samples >= MIN_SAMPLES, "{}", test.name);
-            assert!(outcome.max_t.is_finite(), "{}", test.name);
+            assert!(outcome.t.is_finite(), "{}", test.name);
+            assert!(outcome.mean_difference_ns.is_finite(), "{}", test.name);
             assert!(outcome.json(test.name, control).starts_with("{\"name\":"));
         }
     }
@@ -491,10 +696,11 @@ fn welch_detects_a_difference_and_crops_both_classes() {
     let a: Vec<u64> = (0..100).map(|i| 100 + i % 7).collect();
     let b: Vec<u64> = (0..100).map(|i| 200 + i % 7).collect();
     let different = analyse(200, [a.clone(), b]);
-    assert!(different.max_t > THRESHOLD);
+    assert!(different.t < -THRESHOLD);
+    assert!((-103.0..-97.0).contains(&different.mean_difference_ns));
     assert_eq!(different.median_ns, [103, 203]);
     let same = analyse(200, [a.clone(), a]);
-    assert!(same.max_t < THRESHOLD);
+    assert!(same.max_t() < THRESHOLD);
     assert!(welch(&[1.0], &[2.0, 3.0]).is_none());
     assert!(welch(&[1.0, 1.0], &[1.0, 1.0]).is_none());
 }

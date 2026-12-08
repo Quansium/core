@@ -26,6 +26,21 @@ The tests of Core are in [`crates/quansium-core/src/timing.rs`](../crates/quansi
 
 ML-DSA-65 key generation and signing and Argon2id are not tested this way, because their running time depends on their input by design.
 
+### Diagnostic tests
+
+The first full run gave values above 4.5 in both repetitions for the P-256 private key reduction, the phrase checksum and the account key derivation, which contains the reduction, with their controls below 2.3. The machine code of the reduction has no branches and no memory accesses that depend on the input. The diagnostic tests separate a dependence of the code on its input from effects of the measurement and of the processor:
+
+| Diagnostic test | Classes |
+| --- | --- |
+| Measurement only | The input of the reduction, with an operation that only returns it |
+| Multiplication chain | A fixed or a random input of 384 dependent multiplications without branches |
+| HKDF-SHA-512 of an account key | A fixed or a random master secret, without the reduction |
+| P-256 private key reduction, two fixed inputs | Two different fixed inputs |
+| P-256 private key reduction, zero or random input | An input of zero bytes or a random input |
+| Phrase checksum, two fixed phrases | Two different fixed phrases with a wrong checksum |
+
+Each diagnostic test also runs as a control. Since the first run, both classes of the phrase checksum draw a random phrase before each measurement, so that the work before the measurement is the same in both.
+
 The same test code runs natively and in WebAssembly. The WebAssembly build targets `wasm32-wasip1` and runs in Node.js through `wasi.mjs`, which Cargo starts as the runner of that target.
 
 ## Preparation
@@ -62,6 +77,8 @@ sudo umount /mnt/results
 
 `lsblk` shows the name of the drive in place of `sdX1`. `--check` runs every step with few samples in a few minutes. A full run takes several hours.
 
+`sudo timing/run.sh --diagnostics /mnt/results` runs only the tests of Core natively, together with the diagnostic tests, in three repetitions by default. It takes about two hours.
+
 During the measurements `run.sh`:
 
 * takes the network down and stops cron, irqbalance and time synchronization;
@@ -75,7 +92,7 @@ Each run writes a new directory on the drive:
 
 | File | Content |
 | --- | --- |
-| `metadata.json` | Commit, processor, kernel parameters, frequency settings, Rust and Node.js versions |
+| `metadata.json` | Commit, changed files, processor, kernel parameters, frequency settings, Rust and Node.js versions |
 | `core-native-N.json` | Tests of Core, native, repetition N |
 | `core-wasm-N.json` | Tests of Core in WebAssembly in Node.js |
 | `evaluation-native-N.json` | Tests of the evaluation, native |
@@ -83,7 +100,7 @@ Each run writes a new directory on the drive:
 | `evaluation-wasm-N.json` | `evaluation/wasm/bench.mjs` in Node.js |
 | `*.log`, `log.txt` | Output of each step and the times of the steps |
 
-Each result of Core has the name of the test, whether it is a control, the number of samples, the largest absolute t, the medians of both classes in nanoseconds and whether t is above 4.5.
+Each result of Core has the name of the test, whether it is a control, the number of samples, the largest absolute t, the same t with its sign, the difference of the means of both classes in nanoseconds at the cropping of that t, the medians of both classes in nanoseconds and whether t is above 4.5. A positive t and difference mean that the first class, the fixed input in most tests, is slower.
 
 ## Single tests
 
@@ -93,5 +110,6 @@ The tests of Core also run on any machine with Rust. They are the ignored test `
 | --- | --- |
 | `QUANSIUM_TIMING_SAMPLES` | Samples of a test with a share of 1, one million by default |
 | `QUANSIUM_TIMING_FILTER` | Runs only the tests whose name contains this text, for example `word` |
+| `QUANSIUM_TIMING_DIAGNOSTICS` | With the value `1`, also runs the diagnostic tests |
 
 Results from a machine that runs other work are not meaningful.

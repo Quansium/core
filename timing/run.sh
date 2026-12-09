@@ -3,13 +3,15 @@
 #
 #   sudo timing/run.sh <output directory> [repetitions]
 #   sudo timing/run.sh --diagnostics [--only <text>] <output directory> [repetitions]
+#   sudo timing/run.sh --wasm [--only <text>] <output directory> [repetitions]
 #   sudo timing/run.sh --check [--diagnostics] <output directory>
 #
 # Each repetition runs the timing tests of Core natively and in WebAssembly in Node.js, and the timing
 # tests of the evaluation natively, with the portable libcrux implementation and in WebAssembly. Two
 # repetitions are the default. --diagnostics runs only the tests of Core natively, together with their
-# diagnostic tests, with three repetitions by default. --only runs only the tests of Core whose name
-# contains the text. --check runs every step once with few samples to test the setup.
+# diagnostic tests, with three repetitions by default. --wasm runs only the tests of Core in WebAssembly
+# in Node.js, with three repetitions by default. --only runs only the tests of Core whose name contains
+# the text. --check runs every step once with few samples to test the setup.
 #
 # During the measurements the network is down, background services are stopped, frequency boost is
 # off, the reserved core runs at a fixed frequency without its other hardware thread, and the tests
@@ -18,11 +20,13 @@ set -euo pipefail
 
 check=0
 diagnostics=0
+wasm=0
 only=
 while true; do
   case "${1:-}" in
     --check) check=1 ;;
     --diagnostics) diagnostics=1 ;;
+    --wasm) wasm=1 ;;
     --only)
       only=${2:-}
       shift
@@ -31,12 +35,16 @@ while true; do
   esac
   shift
 done
-if [ -n "$only" ] && [ "$diagnostics" -eq 0 ]; then
-  echo "--only works only together with --diagnostics" >&2
+if [ "$diagnostics" -eq 1 ] && [ "$wasm" -eq 1 ]; then
+  echo "--diagnostics and --wasm cannot be used together" >&2
+  exit 1
+fi
+if [ -n "$only" ] && [ "$diagnostics" -eq 0 ] && [ "$wasm" -eq 0 ]; then
+  echo "--only works only together with --diagnostics or --wasm" >&2
   exit 1
 fi
 output=${1:-}
-repetitions=${2:-$((diagnostics == 1 ? 3 : 2))}
+repetitions=${2:-$((diagnostics == 1 || wasm == 1 ? 3 : 2))}
 if [ "$check" -eq 1 ]; then
   repetitions=1
   core_samples=2000 evaluation_samples=2000 wasm_samples=2000
@@ -93,10 +101,14 @@ note() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$log"; }
 
 note "Building"
 wasi_runner="node --no-warnings $repo/timing/wasi.mjs"
-as_user "$repo" cargo test --locked --release -p quansium-core --lib --no-run 2>> "$log"
+if [ "$wasm" -eq 0 ]; then
+  as_user "$repo" cargo test --locked --release -p quansium-core --lib --no-run 2>> "$log"
+fi
 if [ "$diagnostics" -eq 0 ]; then
   as_user "$repo" env CARGO_TARGET_WASM32_WASIP1_RUNNER="$wasi_runner" \
     cargo test --locked --release -p quansium-core --lib --target wasm32-wasip1 --no-run 2>> "$log"
+fi
+if [ "$diagnostics" -eq 0 ] && [ "$wasm" -eq 0 ]; then
   as_user "$repo/evaluation" cargo build --locked --release --bin timing 2>> "$log"
   as_user "$repo/evaluation" env LIBCRUX_DISABLE_SIMD256=1 CARGO_TARGET_DIR=target/portable \
     cargo build --locked --release --bin timing 2>> "$log"
@@ -184,6 +196,7 @@ json.dump({
     "uncommitted_changes": (run("git", "status", "--porcelain") or "").splitlines(),
     "check": bool($check),
     "diagnostics": bool($diagnostics),
+    "wasm": bool($wasm),
     "only": sys.argv[2],
     "repetitions": $repetitions,
     "samples": {"core": $core_samples, "evaluation": $evaluation_samples, "evaluation_wasm": $wasm_samples},
@@ -231,17 +244,20 @@ core_native=(cargo test --locked --release -p quansium-core --lib)
 core_wasm=("${core_native[@]}" --target wasm32-wasip1)
 harness=(timing::timing -- --ignored --exact --nocapture)
 for ((r = 1; r <= repetitions; r++)); do
-  note "Repetition $r: Core, native"
-  measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" QUANSIUM_TIMING_DIAGNOSTICS="$diagnostics" \
-    QUANSIUM_TIMING_FILTER="$only" "${core_native[@]}" "${harness[@]}" > "$dir/core-native-$r.log" 2>&1
-  collect "$dir/core-native-$r.log" "$dir/core-native-$r.json" | tee -a "$log"
+  if [ "$wasm" -eq 0 ]; then
+    note "Repetition $r: Core, native"
+    measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" QUANSIUM_TIMING_DIAGNOSTICS="$diagnostics" \
+      QUANSIUM_TIMING_FILTER="$only" "${core_native[@]}" "${harness[@]}" > "$dir/core-native-$r.log" 2>&1
+    collect "$dir/core-native-$r.log" "$dir/core-native-$r.json" | tee -a "$log"
+  fi
   [ "$diagnostics" -eq 0 ] || continue
 
   note "Repetition $r: Core, WebAssembly in Node.js"
-  measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" \
+  measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" QUANSIUM_TIMING_FILTER="$only" \
     CARGO_TARGET_WASM32_WASIP1_RUNNER="$wasi_runner" "${core_wasm[@]}" "${harness[@]}" \
     > "$dir/core-wasm-$r.log" 2>&1
   collect "$dir/core-wasm-$r.log" "$dir/core-wasm-$r.json" | tee -a "$log"
+  [ "$wasm" -eq 0 ] || continue
 
   note "Repetition $r: evaluation, native"
   measure "$repo/evaluation" cargo run --locked --release --bin timing \

@@ -2,11 +2,14 @@
 # Timing tests of decision 0076 on the computer prepared by setup.sh. Run it from the user account:
 #
 #   sudo timing/run.sh <output directory> [repetitions]
-#   sudo timing/run.sh --check <output directory>
+#   sudo timing/run.sh --diagnostics <output directory> [repetitions]
+#   sudo timing/run.sh --check [--diagnostics] <output directory>
 #
 # Each repetition runs the timing tests of Core natively and in WebAssembly in Node.js, and the timing
 # tests of the evaluation natively, with the portable libcrux implementation and in WebAssembly. Two
-# repetitions are the default. --check runs every step once with few samples to test the setup.
+# repetitions are the default. --diagnostics runs only the tests of Core natively, together with their
+# diagnostic tests, with three repetitions by default. --check runs every step once with few samples
+# to test the setup.
 #
 # During the measurements the network is down, background services are stopped, frequency boost is
 # off, the reserved core runs at a fixed frequency without its other hardware thread, and the tests
@@ -14,12 +17,13 @@
 set -euo pipefail
 
 check=0
-if [ "${1:-}" = --check ]; then
-  check=1
+diagnostics=0
+while [ "${1:-}" = --check ] || [ "${1:-}" = --diagnostics ]; do
+  if [ "$1" = --check ]; then check=1; else diagnostics=1; fi
   shift
-fi
+done
 output=${1:-}
-repetitions=${2:-2}
+repetitions=${2:-$((diagnostics == 1 ? 3 : 2))}
 if [ "$check" -eq 1 ]; then
   repetitions=1
   core_samples=2000 evaluation_samples=2000 wasm_samples=2000
@@ -77,12 +81,14 @@ note() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$log"; }
 note "Building"
 wasi_runner="node --no-warnings $repo/timing/wasi.mjs"
 as_user "$repo" cargo test --locked --release -p quansium-core --lib --no-run 2>> "$log"
-as_user "$repo" env CARGO_TARGET_WASM32_WASIP1_RUNNER="$wasi_runner" \
-  cargo test --locked --release -p quansium-core --lib --target wasm32-wasip1 --no-run 2>> "$log"
-as_user "$repo/evaluation" cargo build --locked --release --bin timing 2>> "$log"
-as_user "$repo/evaluation" env LIBCRUX_DISABLE_SIMD256=1 CARGO_TARGET_DIR=target/portable \
-  cargo build --locked --release --bin timing 2>> "$log"
-as_user "$repo/evaluation/wasm" ./build.sh >> "$log" 2>&1
+if [ "$diagnostics" -eq 0 ]; then
+  as_user "$repo" env CARGO_TARGET_WASM32_WASIP1_RUNNER="$wasi_runner" \
+    cargo test --locked --release -p quansium-core --lib --target wasm32-wasip1 --no-run 2>> "$log"
+  as_user "$repo/evaluation" cargo build --locked --release --bin timing 2>> "$log"
+  as_user "$repo/evaluation" env LIBCRUX_DISABLE_SIMD256=1 CARGO_TARGET_DIR=target/portable \
+    cargo build --locked --release --bin timing 2>> "$log"
+  as_user "$repo/evaluation/wasm" ./build.sh >> "$log" 2>&1
+fi
 
 # Saves a value of a file in /sys or /proc to restore it at the end, and writes a new one.
 restore=()
@@ -162,8 +168,9 @@ model = next(l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.star
 policy = "$policy"
 json.dump({
     "commit": "$commit",
-    "uncommitted_changes": bool(run("git", "status", "--porcelain")),
+    "uncommitted_changes": (run("git", "status", "--porcelain") or "").splitlines(),
     "check": bool($check),
+    "diagnostics": bool($diagnostics),
     "repetitions": $repetitions,
     "samples": {"core": $core_samples, "evaluation": $evaluation_samples, "evaluation_wasm": $wasm_samples},
     "processor": model,
@@ -211,9 +218,10 @@ core_wasm=("${core_native[@]}" --target wasm32-wasip1)
 harness=(timing::timing -- --ignored --exact --nocapture)
 for ((r = 1; r <= repetitions; r++)); do
   note "Repetition $r: Core, native"
-  measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" "${core_native[@]}" "${harness[@]}" \
-    > "$dir/core-native-$r.log" 2>&1
+  measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" QUANSIUM_TIMING_DIAGNOSTICS="$diagnostics" \
+    "${core_native[@]}" "${harness[@]}" > "$dir/core-native-$r.log" 2>&1
   collect "$dir/core-native-$r.log" "$dir/core-native-$r.json" | tee -a "$log"
+  [ "$diagnostics" -eq 0 ] || continue
 
   note "Repetition $r: Core, WebAssembly in Node.js"
   measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" \

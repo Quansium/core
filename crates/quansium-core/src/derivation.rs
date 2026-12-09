@@ -33,7 +33,7 @@ const INFO_LEN: usize = 19;
 pub(crate) const P256_INPUT_LEN: usize = 48;
 
 /// `n - 1`, where `n` is the order of P-256.
-const ORDER_MINUS_ONE: NonZero<U256> = NonZero::<U256>::new_unwrap(U256::from_be_hex(
+pub(crate) const ORDER_MINUS_ONE: NonZero<U256> = NonZero::<U256>::new_unwrap(U256::from_be_hex(
     "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550",
 ));
 

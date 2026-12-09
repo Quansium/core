@@ -38,8 +38,15 @@ The first full run gave values above 4.5 in both repetitions for the P-256 priva
 | P-256 private key reduction, two fixed inputs | Two different fixed inputs |
 | P-256 private key reduction, zero or random input | An input of zero bytes or a random input |
 | Phrase checksum, two fixed phrases | Two different fixed phrases with a wrong checksum |
+| Multiplication chain, zero or random input | 48 zero bytes or random bytes |
+| Reduction step bytes to integer, zero or random input | The first step of the reduction alone |
+| Reduction step remainder, zero or random input | The remainder of `crypto-bigint` alone |
+| Reduction step add one and encode, zero or random input | Adding one and encoding as 32 bytes |
+| Reduction step erase, zero or random input | Erasing the values of the reduction |
+| Remainder variable in the divisor only, zero or random input | The other remainder of `crypto-bigint`, variable in time only in the divisor, which is fixed |
+| Bitwise remainder, zero or random input | A remainder computed bit by bit with masks, without the division of `crypto-bigint` |
 
-Each diagnostic test also runs as a control. Since the first run, both classes of the phrase checksum draw a random phrase before each measurement, so that the work before the measurement is the same in both.
+The second run gave a value near 100 for the reduction with a zero input against a random input, while two different fixed inputs stayed below 1.2. The tests named "zero or random input" take the reduction apart to find the step that causes it. Each diagnostic test also runs as a control. Since the first run, both classes of the phrase checksum draw a random phrase before each measurement, so that the work before the measurement is the same in both.
 
 The same test code runs natively and in WebAssembly. The WebAssembly build targets `wasm32-wasip1` and runs in Node.js through `wasi.mjs`, which Cargo starts as the runner of that target.
 
@@ -77,7 +84,7 @@ sudo umount /mnt/results
 
 `lsblk` shows the name of the drive in place of `sdX1`. `--check` runs every step with few samples in a few minutes. A full run takes several hours.
 
-`sudo timing/run.sh --diagnostics /mnt/results` runs only the tests of Core natively, together with the diagnostic tests, in three repetitions by default. It takes about two hours.
+`sudo timing/run.sh --diagnostics /mnt/results` runs only the tests of Core natively, together with the diagnostic tests, in three repetitions by default. It takes about two hours. With `--only` and a text, for example `--only "zero or random"`, it runs only the tests whose name contains the text.
 
 During the measurements `run.sh`:
 

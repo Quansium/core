@@ -2,14 +2,14 @@
 # Timing tests of decision 0076 on the computer prepared by setup.sh. Run it from the user account:
 #
 #   sudo timing/run.sh <output directory> [repetitions]
-#   sudo timing/run.sh --diagnostics <output directory> [repetitions]
+#   sudo timing/run.sh --diagnostics [--only <text>] <output directory> [repetitions]
 #   sudo timing/run.sh --check [--diagnostics] <output directory>
 #
 # Each repetition runs the timing tests of Core natively and in WebAssembly in Node.js, and the timing
 # tests of the evaluation natively, with the portable libcrux implementation and in WebAssembly. Two
 # repetitions are the default. --diagnostics runs only the tests of Core natively, together with their
-# diagnostic tests, with three repetitions by default. --check runs every step once with few samples
-# to test the setup.
+# diagnostic tests, with three repetitions by default. --only runs only the tests of Core whose name
+# contains the text. --check runs every step once with few samples to test the setup.
 #
 # During the measurements the network is down, background services are stopped, frequency boost is
 # off, the reserved core runs at a fixed frequency without its other hardware thread, and the tests
@@ -18,10 +18,23 @@ set -euo pipefail
 
 check=0
 diagnostics=0
-while [ "${1:-}" = --check ] || [ "${1:-}" = --diagnostics ]; do
-  if [ "$1" = --check ]; then check=1; else diagnostics=1; fi
+only=
+while true; do
+  case "${1:-}" in
+    --check) check=1 ;;
+    --diagnostics) diagnostics=1 ;;
+    --only)
+      only=${2:-}
+      shift
+      ;;
+    *) break ;;
+  esac
   shift
 done
+if [ -n "$only" ] && [ "$diagnostics" -eq 0 ]; then
+  echo "--only works only together with --diagnostics" >&2
+  exit 1
+fi
 output=${1:-}
 repetitions=${2:-$((diagnostics == 1 ? 3 : 2))}
 if [ "$check" -eq 1 ]; then
@@ -148,7 +161,7 @@ offline=$(IFS=,; echo "${others[*]}")
 
 # The state under which the tests run. Interface names are left out, because they contain the
 # hardware address of the phone.
-as_user "$repo" python3 - "$dir/metadata.json" << EOF
+as_user "$repo" python3 - "$dir/metadata.json" "$only" << EOF
 import json, platform, subprocess, sys
 
 def read(path):
@@ -171,6 +184,7 @@ json.dump({
     "uncommitted_changes": (run("git", "status", "--porcelain") or "").splitlines(),
     "check": bool($check),
     "diagnostics": bool($diagnostics),
+    "only": sys.argv[2],
     "repetitions": $repetitions,
     "samples": {"core": $core_samples, "evaluation": $evaluation_samples, "evaluation_wasm": $wasm_samples},
     "processor": model,
@@ -219,7 +233,7 @@ harness=(timing::timing -- --ignored --exact --nocapture)
 for ((r = 1; r <= repetitions; r++)); do
   note "Repetition $r: Core, native"
   measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" QUANSIUM_TIMING_DIAGNOSTICS="$diagnostics" \
-    "${core_native[@]}" "${harness[@]}" > "$dir/core-native-$r.log" 2>&1
+    QUANSIUM_TIMING_FILTER="$only" "${core_native[@]}" "${harness[@]}" > "$dir/core-native-$r.log" 2>&1
   collect "$dir/core-native-$r.log" "$dir/core-native-$r.json" | tee -a "$log"
   [ "$diagnostics" -eq 0 ] || continue
 

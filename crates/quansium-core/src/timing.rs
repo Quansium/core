@@ -23,7 +23,8 @@
 //! dependence of the code on its input from effects of the measurement and of the processor: the same
 //! measurement without the code under test, a short chain of multiplications that has no branches and
 //! no memory accesses that depend on the data, and steps of Core with two fixed inputs, with a zero
-//! input and without the reduction.
+//! input and without the reduction. The tests named "zero or random input" take each step of the
+//! reduction of the P-256 private key apart, and compare it with two other ways to compute the remainder.
 //!
 //! Steps that are not tested here:
 //!
@@ -37,13 +38,15 @@ use alloc::vec::Vec;
 use core::hint::black_box;
 use std::time::Instant;
 
+use crypto_bigint::{U256, U384};
 use sha2::{Digest, Sha512};
+use zeroize::Zeroize;
 
 use crate::backend::{
     Aead, Aes256GcmAead, EcdsaP256, EcdsaP256KeyGen, EcdsaP256Signer, GCM_NONCE_LEN, GCM_TAG_LEN,
     SLHDSA_SEED_LEN, SlhDsa, SlhDsaKeyGen,
 };
-use crate::derivation::{ALGORITHM_ECDSA_P256, P256_INPUT_LEN, p256_private_key};
+use crate::derivation::{ALGORITHM_ECDSA_P256, ORDER_MINUS_ONE, P256_INPUT_LEN, p256_private_key};
 use crate::random::Rng;
 use crate::{AccountKeyId, Error, MasterSecret, wordlist};
 
@@ -538,6 +541,41 @@ const DIAGNOSTICS: &[Test] = &[
         share: 0.2,
         run: phrase_two_fixed,
     },
+    Test {
+        name: "multiplication chain, zero or random input",
+        share: 1.0,
+        run: chain_zero,
+    },
+    Test {
+        name: "reduction step bytes to integer, zero or random input",
+        share: 1.0,
+        run: step_bytes,
+    },
+    Test {
+        name: "reduction step remainder, zero or random input",
+        share: 1.0,
+        run: step_remainder,
+    },
+    Test {
+        name: "reduction step add one and encode, zero or random input",
+        share: 1.0,
+        run: step_encode,
+    },
+    Test {
+        name: "reduction step erase, zero or random input",
+        share: 1.0,
+        run: step_erase,
+    },
+    Test {
+        name: "remainder variable in the divisor only, zero or random input",
+        share: 1.0,
+        run: remainder_vartime,
+    },
+    Test {
+        name: "bitwise remainder, zero or random input",
+        share: 0.2,
+        run: remainder_bitwise,
+    },
 ];
 
 /// The measurement of [`reduction`] with an operation that only returns its input.
@@ -561,20 +599,23 @@ fn multiplication_chain(name: &'static str, samples: usize, control: bool) -> Ou
         samples,
         &mut x,
         |x, class, index| *x = input(name, class, index, control),
-        |x| {
-            let (chunks, _) = x.as_chunks::<8>();
-            let (mut low, mut high) = (0u64, 0u64);
-            for _ in 0..64 {
-                for chunk in chunks {
-                    let v = u64::from_le_bytes(*chunk);
-                    let product = u128::from(low ^ v) * u128::from(v | 1);
-                    low = product as u64;
-                    high = high.wrapping_add((product >> 64) as u64);
-                }
-            }
-            (low, high)
-        },
+        |x| chain(x),
     )
+}
+
+/// The operation of [`multiplication_chain`].
+fn chain(x: &[u8; P256_INPUT_LEN]) -> (u64, u64) {
+    let (chunks, _) = x.as_chunks::<8>();
+    let (mut low, mut high) = (0u64, 0u64);
+    for _ in 0..64 {
+        for chunk in chunks {
+            let v = u64::from_le_bytes(*chunk);
+            let product = u128::from(low ^ v) * u128::from(v | 1);
+            low = product as u64;
+            high = high.wrapping_add((product >> 64) as u64);
+        }
+    }
+    (low, high)
 }
 
 /// HKDF-SHA-512 of the input of the P-256 private key, without the reduction, for a fixed or a random
@@ -635,6 +676,166 @@ fn reduction_zero(name: &'static str, samples: usize, control: bool) -> Outcome 
     )
 }
 
+/// Measures `operation` on a state made by `make` from 48 zero bytes in the first class and from 48 random
+/// bytes in the second. Both classes compute the random bytes before each measurement, and `make` runs
+/// outside of the measured region.
+fn zero_or_random<S, O>(
+    name: &'static str,
+    samples: usize,
+    control: bool,
+    mut state: S,
+    make: impl Fn(&[u8; P256_INPUT_LEN]) -> S,
+    operation: impl FnMut(&mut S) -> O,
+) -> Outcome {
+    measure(
+        name,
+        samples,
+        &mut state,
+        |s, class, index| {
+            let random = input(name, 1, index, false);
+            *s = make(if class == 0 && !control {
+                &[0; P256_INPUT_LEN]
+            } else {
+                &random
+            });
+        },
+        operation,
+    )
+}
+
+/// [`multiplication_chain`] of zero bytes or random bytes: whether the processor alone takes longer for
+/// zero operands.
+fn chain_zero(name: &'static str, samples: usize, control: bool) -> Outcome {
+    zero_or_random(name, samples, control, [0; P256_INPUT_LEN], |x| *x, |x| chain(x))
+}
+
+/// The first step of [`p256_private_key`]: the 48 bytes as an integer.
+fn step_bytes(name: &'static str, samples: usize, control: bool) -> Outcome {
+    zero_or_random(
+        name,
+        samples,
+        control,
+        [0; P256_INPUT_LEN],
+        |x| *x,
+        |x| U384::from_be_slice(x),
+    )
+}
+
+/// The second step of [`p256_private_key`]: the constant time remainder of `crypto-bigint`.
+fn step_remainder(name: &'static str, samples: usize, control: bool) -> Outcome {
+    zero_or_random(
+        name,
+        samples,
+        control,
+        U384::ZERO,
+        |x| U384::from_be_slice(x),
+        |w| w.rem(&ORDER_MINUS_ONE),
+    )
+}
+
+/// The last steps of [`p256_private_key`]: adding one and encoding as 32 bytes, for the first 32 bytes of
+/// the input as the remainder.
+fn step_encode(name: &'static str, samples: usize, control: bool) -> Outcome {
+    zero_or_random(
+        name,
+        samples,
+        control,
+        U256::ZERO,
+        |x| U256::from_be_slice(x.first_chunk::<32>().map_or(&[0; 32][..], |c| &c[..])),
+        |d| {
+            let encoded = d.wrapping_add(&U256::ONE).to_be_bytes();
+            let mut out = [0u8; 32];
+            for (o, b) in out.iter_mut().zip(encoded.as_ref()) {
+                *o = *b;
+            }
+            out
+        },
+    )
+}
+
+/// The erasure at the end of [`p256_private_key`], of an integer, a remainder and an encoding that hold
+/// the input.
+fn step_erase(name: &'static str, samples: usize, control: bool) -> Outcome {
+    zero_or_random(
+        name,
+        samples,
+        control,
+        (U384::ZERO, U256::ZERO, [0u8; 32]),
+        |x| {
+            let head = x.first_chunk::<32>().copied().unwrap_or([0; 32]);
+            (U384::from_be_slice(x), U256::from_be_slice(&head), head)
+        },
+        |s| {
+            let mut copy = *s;
+            copy.0.zeroize();
+            copy.1.zeroize();
+            copy.2.zeroize();
+            black_box(copy)
+        },
+    )
+}
+
+/// The remainder of `crypto-bigint` that takes variable time only in the divisor, which is fixed here.
+fn remainder_vartime(name: &'static str, samples: usize, control: bool) -> Outcome {
+    zero_or_random(
+        name,
+        samples,
+        control,
+        U384::ZERO,
+        |x| U384::from_be_slice(x),
+        |w| w.rem_vartime(&ORDER_MINUS_ONE),
+    )
+}
+
+/// A remainder by `n - 1` computed bit by bit with masks, as a reference without the division of
+/// `crypto-bigint`.
+fn remainder_bitwise(name: &'static str, samples: usize, control: bool) -> Outcome {
+    zero_or_random(
+        name,
+        samples,
+        control,
+        [0; P256_INPUT_LEN],
+        |x| *x,
+        |x| bitwise_remainder(x),
+    )
+}
+
+/// `x mod (n - 1)` as five little-endian 64-bit words: for each bit of `x`, the remainder is shifted in
+/// the bit and `n - 1` is subtracted under a mask.
+fn bitwise_remainder(x: &[u8; P256_INPUT_LEN]) -> [u64; 5] {
+    let bytes = ORDER_MINUS_ONE.as_ref().to_be_bytes();
+    let mut m = [0u64; 5];
+    for (word, chunk) in m.iter_mut().zip(bytes.as_ref().rchunks(8)) {
+        *word = chunk.iter().fold(0, |a, b| (a << 8) | u64::from(*b));
+    }
+    let mut r = [0u64; 5];
+    for byte in x {
+        for i in (0..8).rev() {
+            let mut carry = u64::from((byte >> i) & 1);
+            for word in &mut r {
+                let next = (*word << 1) | carry;
+                carry = *word >> 63;
+                *word = next;
+            }
+            let mut t = [0u64; 5];
+            let mut borrow = 0u64;
+            for ((t, r), m) in t.iter_mut().zip(&r).zip(&m) {
+                let (d, b1) = r.overflowing_sub(*m);
+                let (d, b2) = d.overflowing_sub(borrow);
+                *t = d;
+                borrow = u64::from(b1 | b2);
+            }
+            // Keep r when the subtraction borrowed, that is when r < n - 1. The mask goes through
+            // black_box, because without it the compiler turns the selection into a branch.
+            let keep = black_box(borrow.wrapping_neg());
+            for (r, t) in r.iter_mut().zip(&t) {
+                *r = (*r & keep) | (*t & !keep);
+            }
+        }
+    }
+    r
+}
+
 /// [`phrase_checksum`] of two different fixed phrases: the fixed phrase of [`Phrases`] and one random
 /// phrase drawn once.
 fn phrase_two_fixed(name: &'static str, samples: usize, control: bool) -> Outcome {
@@ -688,6 +889,27 @@ fn every_timing_test_runs() {
             assert!(outcome.mean_difference_ns.is_finite(), "{}", test.name);
             assert!(outcome.json(test.name, control).starts_with("{\"name\":"));
         }
+    }
+}
+
+#[test]
+fn bitwise_remainder_matches_crypto_bigint() {
+    for index in 0..64 {
+        let x: [u8; P256_INPUT_LEN] = match index {
+            0 => [0; P256_INPUT_LEN],
+            1 => [0xff; P256_INPUT_LEN],
+            _ => input("bitwise remainder", 1, index, false),
+        };
+        let expected = U384::from_be_slice(&x).rem(&ORDER_MINUS_ONE).to_be_bytes();
+        let mut got = [0u8; 32];
+        for (chunk, word) in got.rchunks_mut(8).zip(bitwise_remainder(&x)) {
+            chunk.copy_from_slice(&word.to_be_bytes());
+        }
+        assert_eq!(&got[..], expected.as_ref(), "{index}");
+        assert_eq!(
+            U384::from_be_slice(&x).rem_vartime(&ORDER_MINUS_ONE),
+            U384::from_be_slice(&x).rem(&ORDER_MINUS_ONE)
+        );
     }
 }
 

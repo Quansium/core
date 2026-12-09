@@ -84,7 +84,7 @@ sudo umount /mnt/results
 
 `lsblk` shows the name of the drive in place of `sdX1`. `--check` runs every step with few samples in a few minutes. A full run takes several hours.
 
-`sudo timing/run.sh --diagnostics /mnt/results` runs only the tests of Core natively, together with the diagnostic tests, in three repetitions by default. It takes about two hours. With `--only` and a text, for example `--only "zero or random"`, it runs only the tests whose name contains the text.
+`sudo timing/run.sh --diagnostics /mnt/results` runs only the tests of Core natively, together with the diagnostic tests, in three repetitions by default. It takes about two hours. `sudo timing/run.sh --wasm /mnt/results` runs only the tests of Core in WebAssembly in Node.js, in three repetitions by default. With `--diagnostics` or `--wasm`, `--only` and a text, for example `--only "zero or random"`, runs only the tests whose name contains the text.
 
 During the measurements `run.sh`:
 

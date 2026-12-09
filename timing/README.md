@@ -45,8 +45,12 @@ The first full run gave values above 4.5 in both repetitions for the P-256 priva
 | Reduction step erase, zero or random input | Erasing the values of the reduction |
 | Remainder variable in the divisor only, zero or random input | The other remainder of `crypto-bigint`, variable in time only in the divisor, which is fixed |
 | Bitwise remainder, zero or random input | A remainder computed bit by bit with masks, without the division of `crypto-bigint` |
+| P-256 public key, two fixed inputs | Two different fixed private keys |
+| P-256 public key step parsing, fixed or random input | Reading the private key and checking its range alone |
+| P-256 public key step scalar multiplication, fixed or random input | The multiplication of the base point alone, in projective coordinates |
+| P-256 public key step affine coordinates and encoding, fixed or random input | The conversion to affine coordinates, which inverts a field element, and the encoding alone |
 
-The second run gave a value near 100 for the reduction with a zero input against a random input, while two different fixed inputs stayed below 1.2. The tests named "zero or random input" take the reduction apart to find the step that causes it. Each diagnostic test also runs as a control. Since the first run, both classes of the phrase checksum draw a random phrase before each measurement, so that the work before the measurement is the same in both.
+The second run gave a value near 100 for the reduction with a zero input against a random input, while two different fixed inputs stayed below 1.2. The tests named "zero or random input" take the reduction apart to find the step that causes it. In WebAssembly in Node.js, the P-256 public key gave values from 5.3 to 15.7 in five repetitions, with a fixed private key faster in four of them, while it stays below the threshold natively. The tests named "P-256 public key" take it apart in the same way. Each diagnostic test also runs as a control. Since the first run, both classes of the phrase checksum draw a random phrase before each measurement, so that the work before the measurement is the same in both.
 
 The same test code runs natively and in WebAssembly. The WebAssembly build targets `wasm32-wasip1` and runs in Node.js through `wasi.mjs`, which Cargo starts as the runner of that target.
 
@@ -84,7 +88,7 @@ sudo umount /mnt/results
 
 `lsblk` shows the name of the drive in place of `sdX1`. `--check` runs every step with few samples in a few minutes. A full run takes several hours.
 
-`sudo timing/run.sh --diagnostics /mnt/results` runs only the tests of Core natively, together with the diagnostic tests, in three repetitions by default. It takes about two hours. `sudo timing/run.sh --wasm /mnt/results` runs only the tests of Core in WebAssembly in Node.js, in three repetitions by default. With `--diagnostics` or `--wasm`, `--only` and a text, for example `--only "zero or random"`, runs only the tests whose name contains the text.
+`sudo timing/run.sh --diagnostics /mnt/results` runs only the tests of Core natively, together with the diagnostic tests, in three repetitions by default. It takes about two hours. `sudo timing/run.sh --wasm /mnt/results` runs only the tests of Core in WebAssembly in Node.js, in three repetitions by default, and `--wasm --diagnostics` adds their diagnostic tests. With `--diagnostics` or `--wasm`, `--only` and a text, for example `--only "zero or random"`, runs only the tests whose name contains the text. Several texts separated by `|` select the tests whose name contains any of them.
 
 During the measurements `run.sh`:
 
@@ -116,7 +120,7 @@ The tests of Core also run on any machine with Rust. They are the ignored test `
 | Variable | Effect |
 | --- | --- |
 | `QUANSIUM_TIMING_SAMPLES` | Samples of a test with a share of 1, one million by default |
-| `QUANSIUM_TIMING_FILTER` | Runs only the tests whose name contains this text, for example `word` |
+| `QUANSIUM_TIMING_FILTER` | Runs only the tests whose name contains this text, or one of several texts separated by `\|`, for example `word` |
 | `QUANSIUM_TIMING_DIAGNOSTICS` | With the value `1`, also runs the diagnostic tests |
 
 Results from a machine that runs other work are not meaningful.

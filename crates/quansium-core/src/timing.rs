@@ -25,6 +25,8 @@
 //! no memory accesses that depend on the data, and steps of Core with two fixed inputs, with a zero
 //! input and without the reduction. The tests named "zero or random input" take each step of the
 //! reduction of the P-256 private key apart, and compare it with two other ways to compute the remainder.
+//! The tests named "P-256 public key" with a step take the public key apart in the same way, for the
+//! values that the public key showed in WebAssembly.
 //!
 //! Steps that are not tested here:
 //!
@@ -39,6 +41,9 @@ use core::hint::black_box;
 use std::time::Instant;
 
 use crypto_bigint::{U256, U384};
+use p256::elliptic_curve::group::Group;
+use p256::elliptic_curve::sec1::ToSec1Point;
+use p256::{NonZeroScalar, ProjectivePoint, SecretKey};
 use sha2::{Digest, Sha512};
 use zeroize::Zeroize;
 
@@ -576,6 +581,26 @@ const DIAGNOSTICS: &[Test] = &[
         share: 0.2,
         run: remainder_bitwise,
     },
+    Test {
+        name: "P-256 public key, two fixed inputs",
+        share: 0.25,
+        run: public_key_two_fixed,
+    },
+    Test {
+        name: "P-256 public key step parsing, fixed or random input",
+        share: 1.0,
+        run: public_key_parsing,
+    },
+    Test {
+        name: "P-256 public key step scalar multiplication, fixed or random input",
+        share: 0.25,
+        run: public_key_multiplication,
+    },
+    Test {
+        name: "P-256 public key step affine coordinates and encoding, fixed or random input",
+        share: 0.25,
+        run: public_key_encoding,
+    },
 ];
 
 /// The measurement of [`reduction`] with an operation that only returns its input.
@@ -700,6 +725,76 @@ fn zero_or_random<S, O>(
             });
         },
         operation,
+    )
+}
+
+/// [`p256_public_key`] of two different fixed private keys. Both classes compute a random private key
+/// before each measurement, so that the work before the measurement is the same.
+fn public_key_two_fixed(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let first = private_key(name, 0, 0, false);
+    let second = private_key(name, 1, 0, false);
+    let mut d = [0u8; 32];
+    measure(
+        name,
+        samples,
+        &mut d,
+        |d, class, index| {
+            black_box(private_key(name, 1, index, false));
+            *d = if class == 0 && !control { first } else { second };
+        },
+        |d| EcdsaP256::public_key(d),
+    )
+}
+
+/// The scalar of a fixed or a random P-256 private key, as [`p256_public_key`] reads it.
+fn public_key_scalar(name: &str, class: u8, index: u64, control: bool) -> NonZeroScalar {
+    let d = private_key(name, class, index, control);
+    // The reduction gives every private key in the range from 1 to n - 1.
+    SecretKey::from_slice(&d)
+        .expect("a reduced private key")
+        .to_nonzero_scalar()
+}
+
+/// The first step of [`p256_public_key`] alone: reading the private key and checking its range.
+fn public_key_parsing(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut d = [0u8; 32];
+    measure(
+        name,
+        samples,
+        &mut d,
+        |d, class, index| *d = private_key(name, class, index, control),
+        |d| SecretKey::from_slice(d).is_ok(),
+    )
+}
+
+/// The second step of [`p256_public_key`] alone: the multiplication of the base point by the scalar,
+/// in projective coordinates.
+fn public_key_multiplication(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut k = public_key_scalar(name, 1, 0, false);
+    measure(
+        name,
+        samples,
+        &mut k,
+        |k, class, index| *k = public_key_scalar(name, class, index, control),
+        |k| ProjectivePoint::mul_by_generator(k),
+    )
+}
+
+/// The last steps of [`p256_public_key`] alone: the conversion of the point to affine coordinates,
+/// which inverts a field element, and its uncompressed encoding.
+fn public_key_encoding(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut point = ProjectivePoint::GENERATOR;
+    measure(
+        name,
+        samples,
+        &mut point,
+        |point, class, index| {
+            *point = ProjectivePoint::mul_by_generator(&public_key_scalar(name, class, index, control));
+        },
+        |point| {
+            let encoded = point.to_affine().to_sec1_point(false);
+            <[u8; 65]>::try_from(encoded.as_bytes()).ok()
+        },
     )
 }
 
@@ -868,10 +963,12 @@ fn timing() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(SAMPLES);
+    // Texts separated by | select the tests whose name contains any of them.
     let filter = std::env::var("QUANSIUM_TIMING_FILTER").unwrap_or_default();
+    let filters: Vec<&str> = filter.split('|').collect();
     let diagnostics = std::env::var("QUANSIUM_TIMING_DIAGNOSTICS").is_ok_and(|v| v == "1");
     let tests = TESTS.iter().chain(if diagnostics { DIAGNOSTICS } else { &[] });
-    for test in tests.filter(|t| t.name.contains(filter.as_str())) {
+    for test in tests.filter(|t| filters.iter().any(|f| t.name.contains(f))) {
         for control in [false, true] {
             let outcome = (test.run)(test.name, samples_of(test, base), control);
             std::println!("TIMING {}", outcome.json(test.name, control));

@@ -3,7 +3,7 @@
 #
 #   sudo timing/run.sh <output directory> [repetitions]
 #   sudo timing/run.sh --diagnostics [--only <text>] <output directory> [repetitions]
-#   sudo timing/run.sh --wasm [--diagnostics] [--only <text>] <output directory> [repetitions]
+#   sudo timing/run.sh --wasm [--diagnostics] [--v8-tiers] [--only <text>] <output directory> [repetitions]
 #   sudo timing/run.sh --check [--diagnostics] <output directory>
 #
 # Each repetition runs the timing tests of Core natively and in WebAssembly in Node.js, and the timing
@@ -12,7 +12,9 @@
 # diagnostic tests, with three repetitions by default. --wasm runs only the tests of Core in WebAssembly
 # in Node.js, with three repetitions by default, and together with --diagnostics also their diagnostic
 # tests. --only runs only the tests of Core whose name contains the text, or one of several texts
-# separated by |. --check runs every step once with few samples to test the setup.
+# separated by |. --v8-tiers runs the tests in WebAssembly three times in each repetition: with the
+# default compilers of V8, with only its baseline compiler Liftoff and with only its optimising compiler
+# TurboFan. --check runs every step once with few samples to test the setup.
 #
 # During the measurements the network is down, background services are stopped, frequency boost is
 # off, the reserved core runs at a fixed frequency without its other hardware thread, and the tests
@@ -22,12 +24,14 @@ set -euo pipefail
 check=0
 diagnostics=0
 wasm=0
+tiers=0
 only=
 while true; do
   case "${1:-}" in
     --check) check=1 ;;
     --diagnostics) diagnostics=1 ;;
     --wasm) wasm=1 ;;
+    --v8-tiers) tiers=1 ;;
     --only)
       only=${2:-}
       shift
@@ -38,6 +42,10 @@ while true; do
 done
 if [ -n "$only" ] && [ "$diagnostics" -eq 0 ] && [ "$wasm" -eq 0 ]; then
   echo "--only works only together with --diagnostics or --wasm" >&2
+  exit 1
+fi
+if [ "$tiers" -eq 1 ] && [ "$wasm" -eq 0 ]; then
+  echo "--v8-tiers works only together with --wasm" >&2
   exit 1
 fi
 output=${1:-}
@@ -194,6 +202,7 @@ json.dump({
     "check": bool($check),
     "diagnostics": bool($diagnostics),
     "wasm": bool($wasm),
+    "v8_tiers": bool($tiers),
     "only": sys.argv[2],
     "repetitions": $repetitions,
     "samples": {"core": $core_samples, "evaluation": $evaluation_samples, "evaluation_wasm": $wasm_samples},
@@ -249,12 +258,22 @@ for ((r = 1; r <= repetitions; r++)); do
   fi
   [ "$diagnostics" -eq 0 ] || [ "$wasm" -eq 1 ] || continue
 
-  note "Repetition $r: Core, WebAssembly in Node.js"
-  measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" QUANSIUM_TIMING_DIAGNOSTICS="$diagnostics" \
-    QUANSIUM_TIMING_FILTER="$only" \
-    CARGO_TARGET_WASM32_WASIP1_RUNNER="$wasi_runner" "${core_wasm[@]}" "${harness[@]}" \
-    > "$dir/core-wasm-$r.log" 2>&1
-  collect "$dir/core-wasm-$r.log" "$dir/core-wasm-$r.json" | tee -a "$log"
+  # Each tier is a name for the files and the flags of V8 for Node.js.
+  if [ "$tiers" -eq 1 ]; then
+    v8=("default:" "liftoff:--liftoff-only" "turbofan:--no-liftoff")
+  else
+    v8=("default:")
+  fi
+  for tier in "${v8[@]}"; do
+    name=${tier%%:*} flags=${tier#*:}
+    suffix=$([ "$name" = default ] && echo "$r" || echo "$name-$r")
+    note "Repetition $r: Core, WebAssembly in Node.js${flags:+ with $flags}"
+    measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" QUANSIUM_TIMING_DIAGNOSTICS="$diagnostics" \
+      QUANSIUM_TIMING_FILTER="$only" \
+      CARGO_TARGET_WASM32_WASIP1_RUNNER="node --no-warnings $flags $repo/timing/wasi.mjs" \
+      "${core_wasm[@]}" "${harness[@]}" > "$dir/core-wasm-$suffix.log" 2>&1
+    collect "$dir/core-wasm-$suffix.log" "$dir/core-wasm-$suffix.json" | tee -a "$log"
+  done
   [ "$wasm" -eq 0 ] || continue
 
   note "Repetition $r: evaluation, native"

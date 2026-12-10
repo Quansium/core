@@ -25,8 +25,10 @@
 //! no memory accesses that depend on the data, and steps of Core with two fixed inputs, with a zero
 //! input and without the reduction. The tests named "zero or random input" take each step of the
 //! reduction of the P-256 private key apart, and compare it with two other ways to compute the remainder.
-//! The tests named "P-256 public key" with a step take the public key apart in the same way, for the
-//! values that the public key showed in WebAssembly.
+//! The tests named "P-256 public key" with a step take the public key apart in the same way, with the
+//! same private keys as the test of the public key, for the values that it showed in WebAssembly. The
+//! same test with another fixed private key tells a dependence on that key from an effect of the whole
+//! function.
 //!
 //! Steps that are not tested here:
 //!
@@ -280,7 +282,8 @@ fn private_key(name: &str, class: u8, index: u64, control: bool) -> [u8; 32] {
     *p256_private_key(&input(name, class, index, control))
 }
 
-/// The public key of a fixed or a random P-256 private key.
+/// The public key of a fixed or a random P-256 private key. The private keys depend on the name of the
+/// test.
 fn p256_public_key(name: &'static str, samples: usize, control: bool) -> Outcome {
     let mut d = [0u8; 32];
     measure(
@@ -582,6 +585,11 @@ const DIAGNOSTICS: &[Test] = &[
         run: remainder_bitwise,
     },
     Test {
+        name: "P-256 public key, another fixed input",
+        share: 0.25,
+        run: p256_public_key,
+    },
+    Test {
         name: "P-256 public key, two fixed inputs",
         share: 0.25,
         run: public_key_two_fixed,
@@ -728,10 +736,15 @@ fn zero_or_random<S, O>(
     )
 }
 
-/// [`p256_public_key`] of two different fixed private keys. Both classes compute a random private key
-/// before each measurement, so that the work before the measurement is the same.
+/// Name of the test of [`p256_public_key`]. The diagnostic tests of the public key take their fixed and
+/// random private keys from this name, so that they measure the same keys as that test.
+const PUBLIC_KEY: &str = "P-256 public key";
+
+/// [`p256_public_key`] of the fixed private key of [`PUBLIC_KEY`] and of another fixed private key.
+/// Both classes compute a random private key before each measurement, so that the work before the
+/// measurement is the same.
 fn public_key_two_fixed(name: &'static str, samples: usize, control: bool) -> Outcome {
-    let first = private_key(name, 0, 0, false);
+    let first = private_key(PUBLIC_KEY, 0, 0, false);
     let second = private_key(name, 1, 0, false);
     let mut d = [0u8; 32];
     measure(
@@ -739,7 +752,7 @@ fn public_key_two_fixed(name: &'static str, samples: usize, control: bool) -> Ou
         samples,
         &mut d,
         |d, class, index| {
-            black_box(private_key(name, 1, index, false));
+            black_box(private_key(PUBLIC_KEY, 1, index, false));
             *d = if class == 0 && !control { first } else { second };
         },
         |d| EcdsaP256::public_key(d),
@@ -762,7 +775,7 @@ fn public_key_parsing(name: &'static str, samples: usize, control: bool) -> Outc
         name,
         samples,
         &mut d,
-        |d, class, index| *d = private_key(name, class, index, control),
+        |d, class, index| *d = private_key(PUBLIC_KEY, class, index, control),
         |d| SecretKey::from_slice(d).is_ok(),
     )
 }
@@ -770,12 +783,12 @@ fn public_key_parsing(name: &'static str, samples: usize, control: bool) -> Outc
 /// The second step of [`p256_public_key`] alone: the multiplication of the base point by the scalar,
 /// in projective coordinates.
 fn public_key_multiplication(name: &'static str, samples: usize, control: bool) -> Outcome {
-    let mut k = public_key_scalar(name, 1, 0, false);
+    let mut k = public_key_scalar(PUBLIC_KEY, 1, 0, false);
     measure(
         name,
         samples,
         &mut k,
-        |k, class, index| *k = public_key_scalar(name, class, index, control),
+        |k, class, index| *k = public_key_scalar(PUBLIC_KEY, class, index, control),
         |k| ProjectivePoint::mul_by_generator(k),
     )
 }
@@ -789,7 +802,7 @@ fn public_key_encoding(name: &'static str, samples: usize, control: bool) -> Out
         samples,
         &mut point,
         |point, class, index| {
-            *point = ProjectivePoint::mul_by_generator(&public_key_scalar(name, class, index, control));
+            *point = ProjectivePoint::mul_by_generator(&public_key_scalar(PUBLIC_KEY, class, index, control));
         },
         |point| {
             let encoded = point.to_affine().to_sec1_point(false);

@@ -50,11 +50,12 @@ use sha2::{Digest, Sha512};
 use zeroize::Zeroize;
 
 use crate::backend::{
-    Aead, Aes256GcmAead, EcdsaP256, EcdsaP256KeyGen, EcdsaP256Signer, GCM_NONCE_LEN, GCM_TAG_LEN,
-    SLHDSA_SEED_LEN, SlhDsa, SlhDsaKeyGen,
+    Aead, Aes256GcmAead, EcdsaP256, EcdsaP256Signer, GCM_NONCE_LEN, GCM_TAG_LEN, SLHDSA_SEED_LEN, SlhDsa,
+    SlhDsaKeyGen,
 };
+use crate::derivation;
 use crate::derivation::{ALGORITHM_ECDSA_P256, ORDER_MINUS_ONE, P256_INPUT_LEN, p256_private_key};
-use crate::random::Rng;
+use crate::random::{self, Rng};
 use crate::{AccountKeyId, Error, MasterSecret, wordlist};
 
 /// Threshold of dudect for the largest absolute t value.
@@ -282,8 +283,8 @@ fn private_key(name: &str, class: u8, index: u64, control: bool) -> [u8; 32] {
     *p256_private_key(&input(name, class, index, control))
 }
 
-/// The public key of a fixed or a random P-256 private key. The private keys depend on the name of the
-/// test.
+/// The public key of a fixed or a random P-256 private key, as key derivation computes it with a new
+/// random mask. The private keys depend on the name of the test.
 fn p256_public_key(name: &'static str, samples: usize, control: bool) -> Outcome {
     let mut d = [0u8; 32];
     measure(
@@ -291,7 +292,7 @@ fn p256_public_key(name: &'static str, samples: usize, control: bool) -> Outcome
         samples,
         &mut d,
         |d, class, index| *d = private_key(name, class, index, control),
-        |d| EcdsaP256::public_key(d),
+        |d| derivation::p256_public_key(d, random::fill),
     )
 }
 
@@ -755,7 +756,7 @@ fn public_key_two_fixed(name: &'static str, samples: usize, control: bool) -> Ou
             black_box(private_key(PUBLIC_KEY, 1, index, false));
             *d = if class == 0 && !control { first } else { second };
         },
-        |d| EcdsaP256::public_key(d),
+        |d| derivation::p256_public_key(d, random::fill),
     )
 }
 

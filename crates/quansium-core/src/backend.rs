@@ -46,9 +46,11 @@ pub(crate) trait SlhDsaKeyGen {
 
 /// Keys of ECDSA on P-256.
 pub(crate) trait EcdsaP256KeyGen {
-    /// The public key `d * G` of the private key `d`, a big-endian integer in `[1, n - 1]`, uncompressed.
-    /// Returns `None` if `d` is not in that range.
-    fn public_key(d: &[u8; 32]) -> Option<[u8; 65]>;
+    /// The public key `d * G` of the private key `d`, a big-endian integer in `[1, n - 1]`, uncompressed,
+    /// computed as `(d - m) * G + m * G` for the mask `m`, a big-endian integer in `[1, n - 1]`. With a new
+    /// random mask for each call, the time of the two multiplications does not depend on `d`.
+    /// Returns `None` if `d` or `m` is not in that range.
+    fn public_key(d: &[u8; 32], m: &[u8; 32]) -> Option<[u8; 65]>;
 }
 
 /// Length of an ML-DSA-65 signature in bytes.
@@ -207,13 +209,20 @@ impl SlhDsaKeyGen for Fips205 {
 pub(crate) enum P256 {}
 
 impl EcdsaP256KeyGen for P256 {
-    fn public_key(d: &[u8; 32]) -> Option<[u8; 65]> {
+    fn public_key(d: &[u8; 32], m: &[u8; 32]) -> Option<[u8; 65]> {
+        use p256::elliptic_curve::group::Group;
         use p256::elliptic_curve::sec1::ToSec1Point;
+        use p256::{ProjectivePoint, Scalar, SecretKey};
 
-        // The secret key erases itself when it is dropped.
-        let secret_key = p256::SecretKey::from_slice(d).ok()?;
-        let point = secret_key.public_key().to_sec1_point(false);
-        <[u8; 65]>::try_from(point.as_bytes()).ok()
+        // The secret keys erase themselves when they are dropped, and the scalars through `Zeroizing`.
+        let d = SecretKey::from_slice(d).ok()?;
+        let m = SecretKey::from_slice(m).ok()?;
+        let m = Zeroizing::new(*m.to_nonzero_scalar().as_ref());
+        let rest: Zeroizing<Scalar> = Zeroizing::new(*d.to_nonzero_scalar().as_ref() - *m);
+        // `rest` is zero only for `m = d`, and the multiplication gives the identity for it.
+        let point = ProjectivePoint::mul_by_generator(&*rest) + ProjectivePoint::mul_by_generator(&*m);
+        let encoded = point.to_affine().to_sec1_point(false);
+        <[u8; 65]>::try_from(encoded.as_bytes()).ok()
     }
 }
 
@@ -433,7 +442,7 @@ mod tests {
     fn p256_public_keys_of_the_extreme_private_keys() {
         let mut one = [0; 32];
         one[31] = 1;
-        assert_eq!(EcdsaP256::public_key(&one), Some(P256_BASE_POINT));
+        assert_eq!(EcdsaP256::public_key(&one, &one), Some(P256_BASE_POINT));
 
         // n - 1 gives -G: the x coordinate of G and p - y.
         let n_minus_1 = hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550");
@@ -441,13 +450,37 @@ mod tests {
             "046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296",
             "b01cbd1c01e58065711814b583f061e9d431cca994cea1313449bf97c840ae0a"
         ));
-        let got = EcdsaP256::public_key(&n_minus_1.try_into().unwrap()).unwrap();
+        let n_minus_1: [u8; 32] = n_minus_1.try_into().unwrap();
+        let got = EcdsaP256::public_key(&n_minus_1, &one).unwrap();
         assert_eq!(got.as_slice(), minus_g);
 
-        let n = hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
-        assert_eq!(EcdsaP256::public_key(&n.try_into().unwrap()), None);
-        assert_eq!(EcdsaP256::public_key(&[0; 32]), None);
-        assert_eq!(EcdsaP256::public_key(&[0xff; 32]), None);
+        let n: [u8; 32] = hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551")
+            .try_into()
+            .unwrap();
+        for bad in [n, [0; 32], [0xff; 32]] {
+            assert_eq!(EcdsaP256::public_key(&bad, &one), None);
+            assert_eq!(EcdsaP256::public_key(&one, &bad), None);
+        }
+    }
+
+    #[test]
+    fn p256_public_key_does_not_depend_on_the_mask() {
+        let mut one = [0; 32];
+        one[31] = 1;
+        let n_minus_1: [u8; 32] = hex("ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550")
+            .try_into()
+            .unwrap();
+        let d: [u8; 32] = hex("c9afa9d845ba75166b5c215767b1d6934e50c3db36e89b127b8a622b120f6721")
+            .try_into()
+            .unwrap();
+        let expected = hex(concat!(
+            "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29fb6",
+            "7903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299"
+        ));
+        // The mask equal to the key leaves `d - m = 0`, and `n - 1` makes `d - m` wrap around.
+        for m in [one, n_minus_1, d, [0x5a; 32]] {
+            assert_eq!(EcdsaP256::public_key(&d, &m).unwrap().as_slice(), expected);
+        }
     }
 
     #[test]

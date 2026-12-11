@@ -9,7 +9,7 @@ use crate::backend::{
     EcdsaP256, EcdsaP256KeyGen, HkdfSha512, Kdf, MlDsa65, MlDsa65KeyGen, SLHDSA_SEED_LEN, SlhDsa,
     SlhDsaKeyGen,
 };
-use crate::{Error, MasterSecret, RecoverySecret, labels};
+use crate::{Error, MasterSecret, RecoverySecret, labels, random};
 
 /// Version of the derivation, the first byte of `info`.
 const VERSION: u8 = 1;
@@ -98,12 +98,16 @@ impl AccountPublicKey {
 impl MasterSecret {
     /// Derives the public keys of an account key, as defined in the specification of key derivation.
     ///
+    /// The P-256 public key is computed with a new random mask, so that its time does not depend on the
+    /// private key. The keys are the same for every mask.
+    ///
     /// # Errors
     ///
-    /// [`Error::Backend`] if a backend fails, which the backends of this crate do not.
+    /// [`Error::RandomSource`] if the random source fails, and [`Error::Backend`] if a backend fails,
+    /// which the backends of this crate do not.
     pub fn account_public_key(&self, id: &AccountKeyId) -> Result<AccountPublicKey, Error> {
         let mldsa_public_key = MlDsaPublicKey::new(MlDsa65::public_key(&*self.mldsa_seed(id)?));
-        let q = EcdsaP256::public_key(&*self.p256_private_key(id)?).ok_or(Error::Backend)?;
+        let q = p256_public_key(&*self.p256_private_key(id)?, random::fill)?;
         let p256_public_key = P256PublicKey::try_from(q.as_slice()).map_err(|_| Error::Backend)?;
         let commitment = KeyCommitment::from_public_keys(&mldsa_public_key, &p256_public_key);
         Ok(AccountPublicKey {
@@ -130,6 +134,19 @@ impl MasterSecret {
     pub(crate) fn expand(&self, id: &AccountKeyId, algorithm: u8, okm: &mut [u8]) -> Result<(), Error> {
         Kdf::derive(labels::DERIVATION, self.as_bytes(), &id.info(algorithm), okm)
     }
+}
+
+/// The public key `d * G` of the P-256 private key `d`, computed as `(d - m) * G + m * G` with a new random
+/// mask `m` from `source`, reduced like a private key from 48 random bytes. The time of each multiplication
+/// then depends on a random value instead of `d`: in WebAssembly in V8, the time of the multiplication
+/// depended on its scalar.
+pub(crate) fn p256_public_key(
+    d: &[u8; 32],
+    mut source: impl FnMut(&mut [u8]) -> Result<(), Error>,
+) -> Result<[u8; 65], Error> {
+    let mut x = Zeroizing::new([0u8; P256_INPUT_LEN]);
+    source(x.as_mut_slice())?;
+    EcdsaP256::public_key(d, &p256_private_key(&x)).ok_or(Error::Backend)
 }
 
 /// `d = (x mod (n - 1)) + 1` of FIPS 186-5, Appendix A.2.1, as 32 big-endian bytes.
@@ -179,8 +196,8 @@ impl RecoverySecret {
 
 #[cfg(test)]
 mod tests {
-    use super::{AccountKeyId, p256_private_key};
-    use crate::backend::{EcdsaP256, EcdsaP256KeyGen, MlDsa65, MlDsa65KeyGen, SlhDsa, SlhDsaKeyGen};
+    use super::{AccountKeyId, p256_private_key, p256_public_key};
+    use crate::backend::{MlDsa65, MlDsa65KeyGen, SlhDsa, SlhDsaKeyGen};
     use crate::tests::hex;
     use crate::{MasterSecret, RecoverySecret};
     use quansium_verify::{KeyCommitment, MlDsaPublicKey, P256PublicKey, chains};
@@ -320,7 +337,21 @@ mod tests {
             p256_private_key(&[0xff; 48]).as_slice(),
             hex("431905529c0166ce652e96b7ccca0a9a679b73e29ad16947f01cf012fc632550")
         );
-        assert!(EcdsaP256::public_key(&p256_private_key(&[0xff; 48])).is_some());
+        assert!(p256_public_key(&p256_private_key(&[0xff; 48]), crate::random::fill).is_ok());
+    }
+
+    #[test]
+    fn p256_public_key_needs_the_random_source() {
+        let d = p256_private_key(&[0x11; 48]);
+        assert_eq!(
+            p256_public_key(&d, crate::random::failing),
+            Err(crate::Error::RandomSource)
+        );
+        // Different masks give the same key.
+        let a = p256_public_key(&d, crate::random::fixed(&[0x22; 48])).unwrap();
+        let b = p256_public_key(&d, crate::random::fixed(&[0x33; 48])).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(a, p256_public_key(&d, crate::random::fill).unwrap());
     }
 
     #[test]

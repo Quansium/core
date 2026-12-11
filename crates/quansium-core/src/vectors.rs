@@ -20,8 +20,10 @@ use quansium_verify::{
 };
 use sha2::{Digest, Sha256, Sha512};
 
-use crate::backend::{EcdsaP256, EcdsaP256KeyGen, HkdfSha512, Kdf};
-use crate::derivation::{ALGORITHM_ECDSA_P256, ALGORITHM_MLDSA65, P256_INPUT_LEN, p256_private_key};
+use crate::backend::{HkdfSha512, Kdf};
+use crate::derivation::{
+    ALGORITHM_ECDSA_P256, ALGORITHM_MLDSA65, P256_INPUT_LEN, p256_private_key, p256_public_key,
+};
 use crate::phrase::{Kind, encode};
 use crate::random::Rng;
 use crate::signing::representative;
@@ -304,7 +306,7 @@ fn key_derivation() -> (String, String) {
     let mut reductions = Vec::new();
     for x in [[0; 48], below, m, [0xff; 48]] {
         let d = p256_private_key(&x);
-        let q = EcdsaP256::public_key(&d).unwrap();
+        let q = p256_public_key(&d, crate::random::fill).unwrap();
         reductions.push(Json::Obj(vec![
             ("p256Input", hex(&x)),
             ("p256PrivateKey", hex(&*d)),
@@ -703,11 +705,14 @@ fn account_keys() -> (String, String) {
 
     let mut base = [0u8; 65];
     base.copy_from_slice(
-        &EcdsaP256::public_key(&{
-            let mut one = [0u8; 32];
-            one[31] = 1;
-            one
-        })
+        &p256_public_key(
+            &{
+                let mut one = [0u8; 32];
+                one[31] = 1;
+                one
+            },
+            crate::random::fill,
+        )
         .unwrap(),
     );
     let with = |edit: &dyn Fn(&mut Vec<u8>)| {

@@ -22,6 +22,8 @@ quansium-verify.workspace = true
 # The random number generator interfaces of p256 (0.10) and of fips204 and fips205 (0.6).
 rand_core.workspace = true
 rand_core_06.workspace = true
+# The nonces of ECDSA, as p256 generates them.
+rfc6979.workspace = true
 # The hashes erase their state when they are dropped, also inside HMAC and HKDF.
 sha2 = { workspace = true, features = ["zeroize"] }
 subtle.workspace = true

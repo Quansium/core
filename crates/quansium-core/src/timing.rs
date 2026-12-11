@@ -297,7 +297,8 @@ fn p256_public_key(name: &'static str, samples: usize, control: bool) -> Outcome
 }
 
 /// ECDSA P-256 signing of a fixed digest with a fixed or a random private key. The random source gives
-/// the same bytes in every call, so the nonce depends only on the key and the digest.
+/// the same additional data in every call, so the nonce depends only on the key and the digest, and a new
+/// random mask, as outside the tests.
 fn ecdsa_signing(name: &'static str, samples: usize, control: bool) -> Outcome {
     let digest = [0x5a; 32];
     let mut d = [0u8; 32];
@@ -308,6 +309,9 @@ fn ecdsa_signing(name: &'static str, samples: usize, control: bool) -> Outcome {
         |d, class, index| *d = private_key(name, class, index, control),
         |d| {
             let mut rng = Rng::new(|b: &mut [u8]| -> Result<(), Error> {
+                if b.len() == P256_INPUT_LEN {
+                    return random::fill(b);
+                }
                 b.fill(0x17);
                 Ok(())
             });

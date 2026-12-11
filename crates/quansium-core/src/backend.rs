@@ -4,6 +4,7 @@
 //! is built, as required by CORE-204. The backends are the crates of decision 0031.
 
 use crate::Error;
+use crate::derivation::{P256_INPUT_LEN, p256_private_key};
 use crate::random::Rng;
 use alloc::vec::Vec;
 use zeroize::Zeroizing;
@@ -98,6 +99,8 @@ pub(crate) trait SlhDsaSigner {
 pub(crate) trait EcdsaP256Signer {
     /// Signs the digest `digest` with the private key `d`, returning `(r, s)`. The nonce follows RFC
     /// 6979 with SHA-256 and 32 bytes from `rng` as additional data, as in Section 3.6 of the RFC.
+    /// The nonce is multiplied with a new random mask from `rng`, as the private key is for its public
+    /// key, and nothing else is multiplied with the base point. The signature is the same for every mask.
     ///
     /// # Errors
     ///
@@ -208,20 +211,32 @@ impl SlhDsaKeyGen for Fips205 {
 /// `p256` 0.14.0.
 pub(crate) enum P256 {}
 
+impl P256 {
+    /// The scalar of 32 big-endian bytes in `[1, n - 1]`, or `None` outside that range.
+    fn scalar(bytes: &[u8; 32]) -> Option<Zeroizing<p256::Scalar>> {
+        // The secret key erases itself when it is dropped.
+        let key = p256::SecretKey::from_slice(bytes).ok()?;
+        Some(Zeroizing::new(*key.to_nonzero_scalar().as_ref()))
+    }
+
+    /// `k * G`, computed as `(k - m) * G + m * G` for the mask `m`.
+    fn masked_mul(k: &p256::Scalar, m: &p256::Scalar) -> p256::AffinePoint {
+        use p256::ProjectivePoint;
+        use p256::elliptic_curve::group::Group;
+
+        let rest = Zeroizing::new(*k - *m);
+        // `rest` is zero only for `m = k`, and the multiplication gives the identity for it.
+        (ProjectivePoint::mul_by_generator(&*rest) + ProjectivePoint::mul_by_generator(m)).to_affine()
+    }
+}
+
 impl EcdsaP256KeyGen for P256 {
     fn public_key(d: &[u8; 32], m: &[u8; 32]) -> Option<[u8; 65]> {
-        use p256::elliptic_curve::group::Group;
         use p256::elliptic_curve::sec1::ToSec1Point;
-        use p256::{ProjectivePoint, Scalar, SecretKey};
 
-        // The secret keys erase themselves when they are dropped, and the scalars through `Zeroizing`.
-        let d = SecretKey::from_slice(d).ok()?;
-        let m = SecretKey::from_slice(m).ok()?;
-        let m = Zeroizing::new(*m.to_nonzero_scalar().as_ref());
-        let rest: Zeroizing<Scalar> = Zeroizing::new(*d.to_nonzero_scalar().as_ref() - *m);
-        // `rest` is zero only for `m = d`, and the multiplication gives the identity for it.
-        let point = ProjectivePoint::mul_by_generator(&*rest) + ProjectivePoint::mul_by_generator(&*m);
-        let encoded = point.to_affine().to_sec1_point(false);
+        let d = Self::scalar(d)?;
+        let m = Self::scalar(m)?;
+        let encoded = Self::masked_mul(&d, &m).to_sec1_point(false);
         <[u8; 65]>::try_from(encoded.as_bytes()).ok()
     }
 }
@@ -268,14 +283,39 @@ impl EcdsaP256Signer for P256 {
         digest: &[u8; 32],
         rng: &mut Rng<F>,
     ) -> Result<([u8; 32], [u8; 32]), Error> {
-        use p256::ecdsa::signature::hazmat::RandomizedPrehashSigner;
-        use p256::ecdsa::{Signature, SigningKey};
+        use p256::elliptic_curve::Curve;
+        use p256::elliptic_curve::ff::{Field, PrimeField};
+        use p256::elliptic_curve::ops::Reduce;
+        use p256::elliptic_curve::point::AffineCoordinates;
+        use p256::{NistP256, Scalar, U256};
+        use rand_core::TryRng;
 
-        // The signing key erases itself when it is dropped.
-        let key = SigningKey::from_slice(d).map_err(|_| Error::Backend)?;
-        let signature: Result<Signature, _> = key.sign_prehash_with_rng(rng, digest);
-        let (r, s) = failure_of(rng, signature)?.split_bytes();
-        Ok((r.into(), s.into()))
+        // `SigningKey` of `p256` multiplies the private key with the base point for every signature, and
+        // the nonce without a mask, so the equation of the signature is computed here.
+        let key = Self::scalar(d).ok_or(Error::Backend)?;
+        let mut extra = Zeroizing::new([0u8; 32]);
+        TryRng::try_fill_bytes(rng, extra.as_mut_slice())?;
+        let mut mask = Zeroizing::new([0u8; P256_INPUT_LEN]);
+        TryRng::try_fill_bytes(rng, mask.as_mut_slice())?;
+        let mask = Self::scalar(&p256_private_key(&mask)).ok_or(Error::Backend)?;
+
+        let z = <Scalar as Reduce<U256>>::reduce(&U256::from_be_slice(digest));
+        let order: U256 = *NistP256::ORDER;
+        let mut nonces = rfc6979::KGenerator::<sha2::Sha256, U256>::new(d, digest, extra.as_slice(), &order);
+        loop {
+            let mut k = Zeroizing::new([0u8; 32]);
+            nonces.fill_next_k(k.as_mut_slice());
+            let k = Self::scalar(&k).ok_or(Error::Backend)?;
+            let x = Self::masked_mul(&k, &mask).x();
+            let r = <Scalar as Reduce<U256>>::reduce(&U256::from_be_slice(&x));
+            let k_inv: Option<Scalar> = k.invert().into();
+            let k_inv = Zeroizing::new(k_inv.ok_or(Error::Backend)?);
+            let s = *k_inv * (z + r * *key);
+            // A zero in the signature needs another nonce. It has a probability of about 2^-256.
+            if !bool::from(r.is_zero() | s.is_zero()) {
+                return Ok((r.to_repr().into(), s.to_repr().into()));
+            }
+        }
     }
 }
 
@@ -651,6 +691,53 @@ mod tests {
             count += 1;
         }
         assert_eq!(count, 16);
+    }
+
+    #[test]
+    fn ecdsa_p256_signs_like_the_library_for_every_mask() {
+        use p256::ecdsa::signature::hazmat::RandomizedPrehashSigner;
+        use p256::ecdsa::{Signature, SigningKey};
+
+        for i in 0..64u8 {
+            let mut x = [0; 48];
+            random::fill(&mut x).unwrap();
+            let d = *p256_private_key(&x);
+            let mut digest = [0xff; 32];
+            if i > 0 {
+                random::fill(&mut digest).unwrap();
+            }
+            // 32 bytes for the nonce, then 48 bytes for the mask.
+            let mut data = [0; 80];
+            random::fill(&mut data).unwrap();
+            let got = EcdsaP256::sign_prehash(&d, &digest, &mut Rng::new(random::fixed(&data)));
+            let other = EcdsaP256::sign_prehash(&d, &digest, &mut Rng::new(random::fixed(&data[..32])));
+            let expected: Signature = SigningKey::from_slice(&d)
+                .unwrap()
+                .sign_prehash_with_rng(&mut Rng::new(random::fixed(&data[..32])), &digest)
+                .unwrap();
+            let (r, s) = expected.split_bytes();
+            let (r, s): ([u8; 32], [u8; 32]) = (r.into(), s.into());
+            assert_eq!(got, Ok((r, s)));
+            assert_eq!(other, got);
+        }
+    }
+
+    #[test]
+    fn ecdsa_p256_reports_a_random_source_that_fails_for_the_mask() {
+        let mut calls = 0;
+        let mut rng = Rng::new(|buf: &mut [u8]| {
+            calls += 1;
+            buf.fill(1);
+            if calls == 1 {
+                Ok(())
+            } else {
+                Err(Error::RandomSource)
+            }
+        });
+        assert_eq!(
+            EcdsaP256::sign_prehash(&[1; 32], &[1; 32], &mut rng),
+            Err(Error::RandomSource)
+        );
     }
 
     #[test]

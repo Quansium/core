@@ -482,6 +482,7 @@ dependencies = [
  "quansium-verify",
  "rand_core 0.10.1",
  "rand_core 0.6.4",
+ "rfc6979",
  "sha2 0.11.3",
  "subtle",
  "zeroize",

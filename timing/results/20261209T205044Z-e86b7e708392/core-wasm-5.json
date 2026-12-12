@@ -1,0 +1,28 @@
+[
+  {
+    "name": "P-256 public key",
+    "control": false,
+    "samples": 250000,
+    "max_t": 6.35,
+    "t": -6.35,
+    "mean_difference_ns": -59.783,
+    "median_ns": [
+      574879,
+      574938
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "P-256 public key",
+    "control": true,
+    "samples": 250000,
+    "max_t": 1.4,
+    "t": -1.4,
+    "mean_difference_ns": -27.008,
+    "median_ns": [
+      582071,
+      582102
+    ],
+    "over_threshold": false
+  }
+]

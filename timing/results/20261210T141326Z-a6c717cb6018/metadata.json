@@ -1,0 +1,32 @@
+{
+  "commit": "a6c717cb6018a1ac429094e2889335e88cacfedf",
+  "uncommitted_changes": [],
+  "check": false,
+  "diagnostics": true,
+  "wasm": true,
+  "only": "P-256 public key|multiplication chain|measurement only",
+  "repetitions": 3,
+  "samples": {
+    "core": 1000000,
+    "evaluation": 1000000,
+    "evaluation_wasm": 200000
+  },
+  "processor": "AMD Ryzen 5 5500",
+  "kernel": "7.0.0-48-generic",
+  "kernel_parameters": [
+    "isolcpus=5,11",
+    "nohz_full=5,11",
+    "rcu_nocbs=5,11"
+  ],
+  "core": 5,
+  "offline_threads": "11",
+  "frequency_driver": "amd-pstate-epp",
+  "governor": "performance",
+  "boost": "0",
+  "frequency_khz": {
+    "min": "3600000",
+    "max": "3600000"
+  },
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "node": "v24.16.0"
+}

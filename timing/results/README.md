@@ -90,4 +90,10 @@ ML-KEM is not part of the first release of Core. Its backend is selected again a
 
 ## Success criteria
 
-`criteria-windows.json` holds the measurement of the success criteria of Core in browsers with `typescript/bench/criteria.mjs`, on the same computer under Windows.
+[`criteria-windows.json`](criteria-windows.json) holds the measurement of the [success criteria](https://github.com/Quansium/docs/blob/main/requirements/core.md) of Core in browsers with `typescript/bench/criteria.mjs`, at commit `f36c7ec` on the same computer under Windows, with 1,000 samples.
+
+| Criterion | Limit | Chromium | Firefox | WebKit |
+| --- | --- | --- | --- | --- |
+| Hybrid signing of a user operation, 95th percentile | 25 ms | 6.3 ms | 10.0 ms | 7.5 ms |
+| Hybrid verification of a user operation, 95th percentile | 5 ms | 1.7 ms | 1.4 ms | 1.6 ms |
+| Size of the module with gzip | 250 kB | 170 kB | 170 kB | 170 kB |

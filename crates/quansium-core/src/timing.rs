@@ -168,16 +168,47 @@ fn stream(label: &str, index: u64, out: &mut [u8]) {
     }
 }
 
-/// The input of a measurement: the fixed input for the first class, and a new pseudorandom input for
-/// the second class. In a control both classes take the input of the second class.
-fn input<const N: usize>(label: &str, class: u8, index: u64, control: bool) -> [u8; N] {
+/// All ones for the first class and zero for the second class. In a control it is zero for both classes.
+///
+/// A branch on the class would run different code for each class directly before the measurement and
+/// leave the processor in a different state, which a control does not show. Every test therefore prepares
+/// the inputs of both classes before each measurement and selects one of them with this mask.
+fn class_mask(class: u8, control: bool) -> u8 {
+    0u8.wrapping_sub(black_box(class ^ 1) & black_box(u8::from(!control)))
+}
+
+/// `first` for a mask of ones and `second` for a mask of zero, without a branch.
+fn select<const N: usize>(mask: u8, first: &[u8; N], second: &[u8; N]) -> [u8; N] {
     let mut out = [0u8; N];
-    if class == 0 && !control {
-        stream(label, u64::MAX, &mut out);
-    } else {
-        stream(label, index, &mut out);
+    for ((o, a), b) in out.iter_mut().zip(first).zip(second) {
+        *o = (a & mask) | (b & !mask);
     }
     out
+}
+
+/// Writes `first` or `second`, two ASCII texts of the same length, into `out` as [`select`] does.
+fn select_text(mask: u8, first: &str, second: &str, out: &mut String) {
+    debug_assert_eq!(first.len(), second.len());
+    out.clear();
+    for (a, b) in first.bytes().zip(second.bytes()) {
+        out.push(char::from((a & mask) | (b & !mask)));
+    }
+}
+
+/// `N` pseudorandom bytes from the label of the test and `index`.
+fn random_input<const N: usize>(label: &str, index: u64) -> [u8; N] {
+    let mut out = [0u8; N];
+    stream(label, index, &mut out);
+    out
+}
+
+/// The input of a measurement: the fixed input for the first class, and a new pseudorandom input for
+/// the second class. In a control both classes take the input of the second class. Both inputs are
+/// computed for both classes.
+fn input<const N: usize>(label: &str, class: u8, index: u64, control: bool) -> [u8; N] {
+    let fixed = random_input(label, u64::MAX);
+    let random = random_input(label, index);
+    select(class_mask(class, control), &fixed, &random)
 }
 
 /// Measures `operation` for `samples` inputs. Before each measurement, outside of the measured region,
@@ -354,6 +385,9 @@ fn aes_gcm_tag(name: &'static str, samples: usize, control: bool) -> Outcome {
             median_ns: [0, 0],
         };
     };
+    let (mut first, mut last) = (tag, tag);
+    first[0] ^= 1;
+    last[GCM_TAG_LEN - 1] ^= 1;
     let mut state = (ciphertext, tag);
     measure(
         name,
@@ -361,13 +395,7 @@ fn aes_gcm_tag(name: &'static str, samples: usize, control: bool) -> Outcome {
         &mut state,
         |(data, t), class, _| {
             *data = ciphertext;
-            *t = tag;
-            let byte = if class == 0 && !control {
-                0
-            } else {
-                GCM_TAG_LEN - 1
-            };
-            t[byte] ^= 1;
+            *t = select(class_mask(class, control), &first, &last);
         },
         |(data, t)| Aead::decrypt(&key, &nonce, &aad, data, t),
     )
@@ -402,9 +430,8 @@ fn word_lookup(name: &'static str, samples: usize, control: bool) -> Outcome {
         samples,
         &mut word,
         |w, class, index| {
-            let i = if class == 0 && !control { u64::MAX } else { index };
-            w.clear();
-            w.push_str(&pick(five, name, i).1);
+            let (fixed, random) = (pick(five, name, u64::MAX), pick(five, name, index));
+            select_text(class_mask(class, control), &fixed.1, &random.1, w);
         },
         |w| wordlist::index(w),
     )
@@ -420,8 +447,9 @@ fn word_output(name: &'static str, samples: usize, control: bool) -> Outcome {
         samples,
         &mut state,
         |(n, text), class, index| {
-            let i = if class == 0 && !control { u64::MAX } else { index };
-            *n = pick(five, name, i).0;
+            let (fixed, random) = (pick(five, name, u64::MAX), pick(five, name, index));
+            let mask = class_mask(class, control);
+            *n = u16::from_ne_bytes(select(mask, &fixed.0.to_ne_bytes(), &random.0.to_ne_bytes()));
             text.clear();
         },
         |(n, text)| wordlist::push_word(*n, text),
@@ -514,8 +542,7 @@ fn phrase_checksum(name: &'static str, samples: usize, control: bool) -> Outcome
         &mut phrase,
         |p, class, index| {
             let random = phrases.random(index);
-            p.clear();
-            p.push_str(if class == 0 && !control { &fixed } else { &random });
+            select_text(class_mask(class, control), &fixed, &random, p);
         },
         |p| MasterSecret::from_backup_phrase(p),
     )
@@ -689,7 +716,7 @@ fn reduction_two_fixed(name: &'static str, samples: usize, control: bool) -> Out
         &mut x,
         |x, class, index| {
             black_box(input::<P256_INPUT_LEN>(name, 1, index, false));
-            *x = if class == 0 && !control { first } else { second };
+            *x = select(class_mask(class, control), &first, &second);
         },
         |x| p256_private_key(x),
     )
@@ -704,11 +731,7 @@ fn reduction_zero(name: &'static str, samples: usize, control: bool) -> Outcome 
         &mut x,
         |x, class, index| {
             let random = input(name, 1, index, false);
-            *x = if class == 0 && !control {
-                [0; P256_INPUT_LEN]
-            } else {
-                random
-            };
+            *x = select(class_mask(class, control), &[0; P256_INPUT_LEN], &random);
         },
         |x| p256_private_key(x),
     )
@@ -731,11 +754,7 @@ fn zero_or_random<S, O>(
         &mut state,
         |s, class, index| {
             let random = input(name, 1, index, false);
-            *s = make(if class == 0 && !control {
-                &[0; P256_INPUT_LEN]
-            } else {
-                &random
-            });
+            *s = make(&select(class_mask(class, control), &[0; P256_INPUT_LEN], &random));
         },
         operation,
     )
@@ -758,7 +777,7 @@ fn public_key_two_fixed(name: &'static str, samples: usize, control: bool) -> Ou
         &mut d,
         |d, class, index| {
             black_box(private_key(PUBLIC_KEY, 1, index, false));
-            *d = if class == 0 && !control { first } else { second };
+            *d = select(class_mask(class, control), &first, &second);
         },
         |d| derivation::p256_public_key(d, random::fill),
     )
@@ -962,8 +981,7 @@ fn phrase_two_fixed(name: &'static str, samples: usize, control: bool) -> Outcom
         &mut phrase,
         |p, class, index| {
             black_box(phrases.random(index));
-            p.clear();
-            p.push_str(if class == 0 && !control { &first } else { &second });
+            select_text(class_mask(class, control), &first, &second, p);
         },
         |p| MasterSecret::from_backup_phrase(p),
     )
@@ -1005,6 +1023,22 @@ fn every_timing_test_runs() {
             assert!(outcome.json(test.name, control).starts_with("{\"name\":"));
         }
     }
+}
+
+#[test]
+fn classes_take_their_inputs() {
+    let fixed: [u8; 48] = random_input("label", u64::MAX);
+    let random: [u8; 48] = random_input("label", 7);
+    assert_ne!(fixed, random);
+    assert_eq!(input("label", 0, 7, false), fixed);
+    for (class, control) in [(1, false), (0, true), (1, true)] {
+        assert_eq!(input("label", class, 7, control), random);
+    }
+    let mut text = String::from("old");
+    select_text(class_mask(0, false), "abc", "xyz", &mut text);
+    assert_eq!(text, "abc");
+    select_text(class_mask(1, false), "abc", "xyz", &mut text);
+    assert_eq!(text, "xyz");
 }
 
 #[test]

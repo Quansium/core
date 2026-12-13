@@ -10,7 +10,7 @@ Tools for the statistical timing tests of Core and the repeat of the timing test
 
 ## Tests
 
-The tests of Core are in [`crates/quansium-core/src/timing.rs`](../crates/quansium-core/src/timing.rs). They follow the method of the [evaluation](../evaluation/README.md#timing-tests): two classes of inputs in a pseudorandom interleaved order, Welch's t-test on the full sample and on cropped samples, and a threshold of 4.5. Each test measures one internal step of Core and also runs as a control, in which both classes take the same kind of input.
+The tests of Core are in [`crates/quansium-core/src/timing.rs`](../crates/quansium-core/src/timing.rs). They follow the method of the [evaluation](../evaluation/README.md#timing-tests): two classes of inputs in a pseudorandom interleaved order, Welch's t-test on the full sample and on cropped samples, and a threshold of 4.5. Each test measures one internal step of Core and also runs as a control, in which both classes take the same kind of input. Before each measurement the test prepares the inputs of both classes and selects one of them with a mask, without a branch on the class. Until December 2026 most tests branched on the class there, so that each class ran different code directly before the measurement. The controls did not show it, because both of their classes took the same branch. On one machine, the reduction of a zero or a random input gave values from 107 to 119 in four repetitions with the branch and below 2.4 without it, and the multiplication chain with the same inputs gave 31 to 36 and below 2.7.
 
 | Test | Classes |
 | --- | --- |

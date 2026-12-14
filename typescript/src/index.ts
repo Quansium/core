@@ -375,7 +375,13 @@ function instantiate(module: WebAssembly.Module): Exports {
   return exports;
 }
 
-/** Quansium Core in one WebAssembly instance. */
+/**
+ * Quansium Core in one WebAssembly instance.
+ *
+ * Besides the errors of its description, a method throws a {@link CoreError} with the code 2001 if a
+ * backend fails, which marks a defect, and a `RangeError` if a buffer cannot be allocated. After a trap,
+ * a `WebAssembly.RuntimeError`, the instance is replaced by a new one and all sessions end.
+ */
 export class Core {
   readonly #module: WebAssembly.Module;
   #exports: Exports;
@@ -387,6 +393,11 @@ export class Core {
 
   /**
    * Compiles and instantiates the module. Without a source, `core.wasm` of the package is loaded.
+   *
+   * A source other than the package must be trusted, because the module handles the secrets of the wallet.
+   *
+   * @throws `Error` if a response has an HTTP error, or the error of the platform if the module cannot be
+   *   loaded or compiled.
    */
   static async create(source?: ModuleSource): Promise<Core> {
     return new Core(await compile(source ?? new URL('./core.wasm', import.meta.url)));
@@ -413,7 +424,14 @@ export class Core {
     }
   }
 
-  /** Creates a new master secret in a new session and returns the handle and the backup phrase. */
+  /**
+   * Creates a new master secret in a new session and returns the handle and the backup phrase.
+   *
+   * Whoever knows the backup phrase controls the accounts. It is shown to the owner once and never stored
+   * or logged.
+   *
+   * @throws {@link CoreError} with the code 2002 if the random source fails, or 2016 if no handle is left.
+   */
   createSession(): NewSession {
     return this.#call((x, f) => {
       const handle = f.alloc(4);
@@ -424,7 +442,13 @@ export class Core {
     });
   }
 
-  /** Restores the master secret from the backup phrase in a new session and returns its handle. */
+  /**
+   * Restores the master secret from the backup phrase in a new session and returns its handle. The phrase
+   * is in lowercase, with its words separated by single spaces.
+   *
+   * @throws {@link CoreError} with the code 2003 to 2009 if the phrase is not a valid backup phrase, or
+   *   2016 if no handle is left.
+   */
   restoreSession(backupPhrase: string): number {
     return this.#call((x, f) => {
       const bytes = utf8(backupPhrase);
@@ -437,8 +461,13 @@ export class Core {
   }
 
   /**
-   * Opens a vault with the password in a new session and returns its handle. The password is normalized
-   * to Normalization Form C, as the specification of the vault requires.
+   * Opens a vault with the password in a new session and returns its handle. The password is normalized to
+   * Normalization Form C, as the specification of the vault requires.
+   *
+   * A wrong password and a damaged vault give the same error.
+   *
+   * @throws {@link CoreError} with the code 2011 if the vault has an unknown version, 2012 if it cannot be
+   *   opened, or 2016 if no handle is left.
    */
   openVault(vault: Uint8Array, password: string): number {
     return this.#call((x, f) => {
@@ -452,7 +481,15 @@ export class Core {
     });
   }
 
-  /** Writes the master secret of a session to a new vault of 104 bytes with the password. */
+  /**
+   * Writes the master secret of a session to a new vault of 104 bytes with the password.
+   *
+   * Core does not check the strength of the password. Whoever gets the vault can try passwords without a
+   * limit, so the caller requires a strong one.
+   *
+   * @throws {@link CoreError} with the code 2002 if the random source fails, 2013 if there is not enough
+   *   memory, 2015 if the session is not open, or 3001 for an invalid handle.
+   */
   writeVault(handle: number, password: string): Uint8Array {
     return this.#call((x, f) => {
       const bytes = utf8(password.normalize('NFC'));
@@ -464,17 +501,30 @@ export class Core {
     });
   }
 
-  /** Closes a session and erases its master secret. */
+  /**
+   * Closes a session and erases its master secret.
+   *
+   * @throws {@link CoreError} with the code 2015 if the session is not open, or 3001 for an invalid
+   *   handle.
+   */
   closeSession(handle: number): void {
     this.#call((x) => check(x.session_close(u32(handle))));
   }
 
-  /** Closes every session and erases the master secrets. */
+  /**
+   * Closes every session and erases the master secrets. Core has no clock, so the caller closes sessions
+   * when the wallet locks and after inactivity.
+   */
   closeAllSessions(): void {
     this.#call((x) => check(x.session_close_all()));
   }
 
-  /** Derives the public keys of an account key of a session. */
+  /**
+   * Derives the public keys of an account key of a session.
+   *
+   * @throws {@link CoreError} with the code 2002 if the random source fails, 2015 if the session is not
+   *   open, or 3001 for an invalid handle or key.
+   */
   accountPublicKey(handle: number, key: AccountKeyId): AccountPublicKey {
     return this.#call((x, f) => {
       const mldsa = f.alloc(MLDSA_PUBLIC_KEY_LEN);
@@ -500,9 +550,15 @@ export class Core {
   }
 
   /**
-   * Signs a user operation with an account key of a session and returns the signature field. The
-   * account is the `sender` of the operation, and `entryPoint` is the address of the EntryPoint, 20
-   * bytes.
+   * Signs a user operation with an account key of a session and returns the signature field. The account
+   * is the `sender` of the operation, and `entryPoint` is the address of the EntryPoint, 20 bytes.
+   *
+   * Core does not show or check what it signs. The caller shows the content to the owner and gets a
+   * confirmation first. The purpose `configuration` is used only for functions that change the account.
+   *
+   * @throws {@link CoreError} with the code 1001 to 1003 if the operation cannot be encoded, 2002 if the
+   *   random source fails, 2014 if the signature does not verify and is withheld, 2015 if the session is
+   *   not open, or 3001 for an invalid handle, key or purpose.
    */
   signOperation(
     handle: number,
@@ -537,6 +593,14 @@ export class Core {
   /**
    * Signs the 32 byte hash that an application passes to `isValidSignature` of ERC-1271, for the account
    * (20 bytes), with an account key of a session, and returns the signature field.
+   *
+   * Core does not show or check what it signs. The caller shows the content to the owner and gets a
+   * confirmation first. The caller computes the hash from the content itself. The signature is not
+   * stronger than the collision resistance of that hash, as described in decision 0023.
+   *
+   * @throws {@link CoreError} with the code 1001 for a wrong length, 2002 if the random source fails, 2014
+   *   if the signature does not verify and is withheld, 2015 if the session is not open, or 3001 for an
+   *   invalid handle or key.
    */
   signMessage(handle: number, key: AccountKeyId, account: Uint8Array, hash: Uint8Array): Uint8Array {
     return this.#call((x, f) => {
@@ -560,7 +624,14 @@ export class Core {
     });
   }
 
-  /** Creates a new recovery phrase and returns it with its recovery key. */
+  /**
+   * Creates a new recovery phrase and returns it with its recovery key.
+   *
+   * Whoever knows the recovery phrase can start the recovery of the account. It is shown to the owner
+   * once, kept apart from the backup phrase and never stored or logged.
+   *
+   * @throws {@link CoreError} with the code 2002 if the random source fails.
+   */
   createRecoveryPhrase(): NewRecoveryPhrase {
     return this.#call((x, f) => {
       const phrase = f.alloc(PHRASE_CAPACITY);
@@ -571,7 +642,12 @@ export class Core {
     });
   }
 
-  /** Derives the recovery key from the recovery phrase in one call, as set in decision 0075. */
+  /**
+   * Derives the recovery key from the recovery phrase in one call, as set in decision 0075.
+   *
+   * @throws {@link CoreError} with the code 2003 to 2008 or 2010 if the phrase is not a valid recovery
+   *   phrase.
+   */
   recoveryPublicKey(recoveryPhrase: string): Uint8Array {
     return this.#call((x, f) => {
       const bytes = utf8(recoveryPhrase);
@@ -586,6 +662,13 @@ export class Core {
   /**
    * Signs a recovery request with the recovery phrase in one call, as set in decision 0075, and returns
    * the SLH-DSA signature of 16,224 bytes. `newKey` is the key commitment of the new account key.
+   *
+   * The request gives control of the account to the new key. The caller derives `newKey` from a key of the
+   * owner and reads the counter from the account.
+   *
+   * @throws {@link CoreError} with the code 1001 for a wrong length, 2002 if the random source fails, 2003
+   *   to 2008 or 2010 if the phrase is not a valid recovery phrase, 2014 if the signature does not verify
+   *   and is withheld, or 3001 for an invalid chain ID or counter.
    */
   signRecoveryRequest(
     recoveryPhrase: string,
@@ -606,7 +689,12 @@ export class Core {
     });
   }
 
-  /** Computes the key commitment of an ML-DSA-65 public key and a P-256 public key. */
+  /**
+   * Computes the key commitment of an ML-DSA-65 public key and a P-256 public key.
+   *
+   * @throws {@link CoreError} with the code 1001 for a wrong length, or 1004 if the P-256 public key is
+   *   not valid.
+   */
   keyCommitment(mldsaPublicKey: Uint8Array, p256PublicKey: Uint8Array): Uint8Array {
     return this.#call((x, f) => {
       const m = f.fixed(mldsaPublicKey, MLDSA_PUBLIC_KEY_LEN);
@@ -617,7 +705,12 @@ export class Core {
     });
   }
 
-  /** Reads a signature field and returns the key commitment of the keys it contains. */
+  /**
+   * Reads a signature field and returns the key commitment of the keys it contains. It does not verify the
+   * signature.
+   *
+   * @throws {@link CoreError} with the code 1001, 1004, 1005 or 1006 if the field cannot be read.
+   */
   fieldCommitment(field: Uint8Array): Uint8Array {
     return this.#call((x, f) => {
       const s = f.input(field);
@@ -628,9 +721,14 @@ export class Core {
   }
 
   /**
-   * Verifies the signature field of a user operation against the key commitment and the ML-DSA-65
-   * public key of the account. Returns if the signature is valid and throws a {@link CoreError}
-   * otherwise.
+   * Verifies the signature field of a user operation against the key commitment and the ML-DSA-65 public
+   * key of the account. Returns only if the signature is valid.
+   *
+   * The commitment is read from the account. The public key may come from any source, because it is
+   * checked against the commitment.
+   *
+   * @throws {@link CoreError} with the code 1001 to 1009 if the operation cannot be encoded, the field
+   *   cannot be read or the signature is not valid, or 3001 for an invalid purpose or chain ID.
    */
   verifyOperation(
     field: Uint8Array,
@@ -653,8 +751,14 @@ export class Core {
   }
 
   /**
-   * Verifies the signature field of an ERC-1271 message hash for the account. Returns if the signature is
-   * valid and throws a {@link CoreError} otherwise.
+   * Verifies the signature field of an ERC-1271 message hash for the account. Returns only if the
+   * signature is valid.
+   *
+   * The commitment is read from the account. The public key may come from any source, because it is
+   * checked against the commitment.
+   *
+   * @throws {@link CoreError} with the code 1001 or 1004 to 1009 if the field cannot be read or the
+   *   signature is not valid, or 3001 for an invalid chain ID.
    */
   verifyMessage(
     field: Uint8Array,
@@ -675,8 +779,13 @@ export class Core {
   }
 
   /**
-   * Verifies the signature of a recovery request with the recovery key. Returns if the signature is valid
-   * and throws a {@link CoreError} otherwise.
+   * Verifies the signature of a recovery request with the recovery key. Returns only if the signature is
+   * valid.
+   *
+   * The recovery key and the counter must be those of the account, which checks its own state in addition.
+   *
+   * @throws {@link CoreError} with the code 1001 for a wrong length, 1009 if the signature is not valid,
+   *   or 3001 for an invalid chain ID or counter.
    */
   verifyRecoveryRequest(
     recoveryKey: Uint8Array,
@@ -695,7 +804,11 @@ export class Core {
     });
   }
 
-  /** Computes the identifier of a recovery key in the event `RecoveryKeySet`. */
+  /**
+   * Computes the identifier of a recovery key in the event `RecoveryKeySet`.
+   *
+   * @throws {@link CoreError} with the code 1001 for a wrong length.
+   */
   recoveryKeyId(recoveryKey: Uint8Array): Uint8Array {
     return this.#call((x, f) => {
       const r = f.fixed(recoveryKey, RECOVERY_PUBLIC_KEY_LEN);
@@ -705,7 +818,11 @@ export class Core {
     });
   }
 
-  /** Computes the salt of the address of an account, with or without a recovery key. */
+  /**
+   * Computes the salt of the address of an account, with or without a recovery key.
+   *
+   * @throws {@link CoreError} with the code 1001 for a wrong length.
+   */
   accountSalt(commitment: Uint8Array, recoveryKey?: Uint8Array): Uint8Array {
     return this.#call((x, f) => {
       const c = f.fixed(commitment, 32);
@@ -716,7 +833,11 @@ export class Core {
     });
   }
 
-  /** Computes the address of a contract that `deployer` creates with `CREATE2`, as defined in EIP-1014. */
+  /**
+   * Computes the address of a contract that `deployer` creates with `CREATE2`, as defined in EIP-1014.
+   *
+   * @throws {@link CoreError} with the code 1001 for a wrong length.
+   */
   create2Address(deployer: Uint8Array, salt: Uint8Array, initCodeHash: Uint8Array): Uint8Array {
     return this.#call((x, f) => {
       const d = f.fixed(deployer, ADDRESS_LEN);

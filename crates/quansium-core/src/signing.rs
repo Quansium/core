@@ -7,7 +7,8 @@
 use alloc::vec::Vec;
 
 use quansium_verify::{
-    Address, Context, ExpandedKey, Purpose, RecoveryRequest, SignatureField, UserOperation, message_sha512,
+    Address, Context, ExpandedKey, Purpose, RecoveryPublicKey, RecoveryRequest, SignatureField,
+    UserOperation, message_sha512,
 };
 use sha2::{Digest, Sha256};
 
@@ -16,7 +17,7 @@ use crate::backend::{
     SlhDsaSigner,
 };
 use crate::random::Rng;
-use crate::{AccountKeyId, Error, MasterSecret, RecoverySecret};
+use crate::{AccountKeyId, AccountPublicKey, Error, MasterSecret, RecoverySecret};
 
 /// `Prefix` of RFC 10073.
 const PREFIX: &[u8; 32] = b"CompositeAlgorithmSignatures2025";
@@ -39,6 +40,9 @@ impl MasterSecret {
     /// * `key` names the account key. Its chain ID is the chain of the signature.
     /// * `entry_point` is the EntryPoint that calls the account.
     /// * The account is the `sender` of `operation`.
+    ///
+    /// Core does not show or check what it signs. The caller shows the content to the owner and gets a
+    /// confirmation first.
     ///
     /// # Errors
     ///
@@ -64,6 +68,9 @@ impl MasterSecret {
     /// `QUANSIUM-CFG-1`, and returns the signature field. The arguments and errors are those of
     /// [`MasterSecret::sign_operation`].
     ///
+    /// Such an operation can replace the keys of the account, so the caller asks the owner for a separate
+    /// confirmation.
+    ///
     /// # Errors
     ///
     /// The same as [`MasterSecret::sign_operation`].
@@ -84,6 +91,10 @@ impl MasterSecret {
 
     /// Signs the 32 byte `hash` that an application passes to `isValidSignature` of ERC-1271, with the
     /// purpose `QUANSIUM-MSG-1`, and returns the signature field.
+    ///
+    /// Core does not show or check what it signs. The caller shows the content to the owner and gets a
+    /// confirmation first. The caller computes the hash from the content itself. The signature is not
+    /// stronger than the collision resistance of that hash, as described in decision 0023.
     ///
     /// # Errors
     ///
@@ -135,30 +146,56 @@ impl MasterSecret {
             EcdsaP256::sign_prehash(&d, &digest, rng)?
         };
 
-        let expanded_key = ExpandedKey::from_public_key(public_key.mldsa_public_key());
-        let field = SignatureField::new(
-            &expanded_key,
-            *public_key.p256_public_key(),
-            &mldsa_signature,
-            r,
-            s,
-        )
-        .map_err(|_| Error::SignatureNotVerified)?;
-        let bytes = field.to_vec();
-
-        // CORE-109: the encoding is read back and verified as an account does, steps 3 to 7.
-        SignatureField::try_from(bytes.as_slice())
-            .and_then(|read| {
-                read.verify(
-                    public_key.commitment(),
-                    public_key.mldsa_public_key(),
-                    &context,
-                    message_sha512,
-                )
-            })
-            .map_err(|_| Error::SignatureNotVerified)?;
-        Ok(bytes)
+        release_account(&public_key, &context, message_sha512, &mldsa_signature, r, s)
     }
+}
+
+/// Encodes the signature field and returns it only if it verifies, as required by CORE-109.
+fn release_account(
+    public_key: &AccountPublicKey,
+    context: &Context,
+    message_sha512: &[u8; 64],
+    mldsa_signature: &[u8; MLDSA65_SIGNATURE_LEN],
+    r: [u8; 32],
+    s: [u8; 32],
+) -> Result<Vec<u8>, Error> {
+    let expanded_key = ExpandedKey::from_public_key(public_key.mldsa_public_key());
+    let field = SignatureField::new(
+        &expanded_key,
+        *public_key.p256_public_key(),
+        mldsa_signature,
+        r,
+        s,
+    )
+    .map_err(|_| Error::SignatureNotVerified)?;
+    let bytes = field.to_vec();
+
+    // The encoding is read back and verified as an account does, steps 3 to 7.
+    SignatureField::try_from(bytes.as_slice())
+        .and_then(|read| {
+            read.verify(
+                public_key.commitment(),
+                public_key.mldsa_public_key(),
+                context,
+                message_sha512,
+            )
+        })
+        .map_err(|_| Error::SignatureNotVerified)?;
+    Ok(bytes)
+}
+
+/// Returns the signature of a recovery request only if it verifies, as required by CORE-109.
+fn release_recovery(
+    recovery_key: &RecoveryPublicKey,
+    chain_id: u64,
+    account: &Address,
+    request: &RecoveryRequest,
+    signature: &[u8; SLHDSA_SIGNATURE_LEN],
+) -> Result<Vec<u8>, Error> {
+    request
+        .verify(recovery_key, chain_id, account, signature)
+        .map_err(|_| Error::SignatureNotVerified)?;
+    Ok(signature.to_vec())
 }
 
 /// Signs a recovery request with the recovery key of `recovery_phrase` and returns the SLH-DSA
@@ -166,6 +203,9 @@ impl MasterSecret {
 ///
 /// The recovery secret exists only during the call and is erased before it returns, as set in decision
 /// 0044. The signature is verified with the recovery key before it is returned.
+///
+/// The request gives control of the account to the new key. The caller derives its commitment from a key
+/// of the owner and reads the counter from the account.
 ///
 /// # Errors
 ///
@@ -202,10 +242,7 @@ impl RecoverySecret {
             let [sk_seed, sk_prf, pk_seed] = &*seeds;
             SlhDsa::sign(sk_seed, sk_prf, pk_seed, &request.message(), &context, rng)?
         };
-        request
-            .verify(&recovery_key, chain_id, account, &signature)
-            .map_err(|_| Error::SignatureNotVerified)?;
-        Ok(signature.to_vec())
+        release_recovery(&recovery_key, chain_id, account, request, &signature)
     }
 }
 
@@ -488,6 +525,70 @@ mod tests {
             Err(Error::RandomSource)
         });
         assert_eq!((got, calls), (Err(Error::RandomSource), 1));
+    }
+
+    #[test]
+    fn an_account_signature_that_does_not_verify_is_withheld() {
+        let secret = master();
+        let public_key = secret.account_public_key(&KEY).unwrap();
+        let context = Context::new(Purpose::Message, KEY.chain_id, &ACCOUNT);
+        let message = message_sha512(&[7; 32]);
+        let representative = representative(&context, &message);
+        let mldsa = MlDsa65::sign(
+            &secret.mldsa_seed(&KEY).unwrap(),
+            &representative,
+            LABEL,
+            &mut Rng::system(),
+        )
+        .unwrap();
+        let digest: [u8; 32] = Sha256::digest(representative).into();
+        let d = secret.p256_private_key(&KEY).unwrap();
+        let (r, s) = EcdsaP256::sign_prehash(&d, &digest, &mut Rng::system()).unwrap();
+        let release = |mldsa: &[u8; MLDSA65_SIGNATURE_LEN], r, s, message| {
+            release_account(&public_key, &context, message, mldsa, r, s)
+        };
+        assert!(release(&mldsa, r, s, &message).is_ok());
+
+        // A fault in either component, or a signature of another message, is not released.
+        for i in [0, 48, 1_000, MLDSA65_SIGNATURE_LEN - 1] {
+            let mut faulty = mldsa;
+            faulty[i] ^= 1;
+            assert_eq!(release(&faulty, r, s, &message), Err(Error::SignatureNotVerified));
+        }
+        let mut faulty = r;
+        faulty[31] ^= 1;
+        assert_eq!(
+            release(&mldsa, faulty, s, &message),
+            Err(Error::SignatureNotVerified)
+        );
+        for faulty in [[0; 32], [0xff; 32], r] {
+            assert_eq!(
+                release(&mldsa, r, faulty, &message),
+                Err(Error::SignatureNotVerified)
+            );
+        }
+        assert_eq!(
+            release(&mldsa, r, s, &message_sha512(&[8; 32])),
+            Err(Error::SignatureNotVerified)
+        );
+    }
+
+    #[test]
+    fn a_recovery_signature_that_does_not_verify_is_withheld() {
+        let (secret, _) = RecoverySecret::generate().unwrap();
+        let recovery_key = secret.recovery_public_key().unwrap();
+        let request = RecoveryRequest::new(3, KeyCommitment::from_bytes([9; 32]));
+        let signature = secret
+            .sign_recovery_request(KEY.chain_id, &ACCOUNT, &request, &mut Rng::system())
+            .unwrap();
+        for i in [0, 24, 8_000, SLHDSA_SIGNATURE_LEN - 1] {
+            let mut faulty: [u8; SLHDSA_SIGNATURE_LEN] = signature.as_slice().try_into().unwrap();
+            faulty[i] ^= 1;
+            assert_eq!(
+                release_recovery(&recovery_key, KEY.chain_id, &ACCOUNT, &request, &faulty),
+                Err(Error::SignatureNotVerified)
+            );
+        }
     }
 
     #[test]

@@ -2,7 +2,7 @@
 
 Cryptographic engine and SDK of [Quansium](https://github.com/Quansium), a post-quantum security project built for Elysium.
 
-The engine is built in phase 2, as described in the [design of Core](https://github.com/Quansium/docs/blob/main/architecture/core.md). The crates are in development, and their interfaces can change in every release before 1.0. The evaluation of cryptographic libraries from phase 1 stays in this repository, as set in [decision 0030](https://github.com/Quansium/docs/blob/main/decisions/0030-library-evaluation.md).
+The engine is built in phase 2, as described in the [design of Core](https://github.com/Quansium/docs/blob/main/architecture/core.md). The crates are experimental, and their interfaces can change in every release before 1.0. The evaluation of cryptographic libraries from phase 1 stays in this repository, as set in [decision 0030](https://github.com/Quansium/docs/blob/main/decisions/0030-library-evaluation.md).
 
 ## Contents
 
@@ -52,7 +52,7 @@ python check_vectors.py
 
 ## Releases
 
-A version tag starts the workflow `release`. It runs all tests, builds the WebAssembly module twice, compares the results and waits for an approval before it publishes. The npm package needs a second approval on npm. The process is set in [decision 0047](https://github.com/Quansium/docs/blob/main/decisions/0047-release-publication.md). Changes of each version are in [CHANGELOG.md](CHANGELOG.md).
+A version tag starts the workflow `release`. It runs all tests, builds the WebAssembly module twice, compares the results and waits for an approval before it publishes. The npm package needs a second approval on npm. The process is set in decisions [0047](https://github.com/Quansium/docs/blob/main/decisions/0047-release-publication.md) and [0079](https://github.com/Quansium/docs/blob/main/decisions/0079-npm-staged-publishing.md). The steps are in [RELEASING.md](RELEASING.md), and the changes of each version in [CHANGELOG.md](CHANGELOG.md).
 
 ## Disclaimer
 

@@ -1,12 +1,15 @@
-"""Prepares the files of a release and compares them with the registries. Used by the workflow release.
+"""Prepares the files of a release and compares them with other builds and with the registries.
 
     python3 scripts/release.py sboms DIRECTORY        writes the bills of materials next to the packages
     python3 scripts/release.py sums DIRECTORY         writes SHA256SUMS
     python3 scripts/release.py notes DIRECTORY FILE   writes the release notes
     python3 scripts/release.py missing DIRECTORY      prints which packages the registries do not have yet
     python3 scripts/release.py published DIRECTORY    waits until the registries have all packages
+    python3 scripts/release.py crates DIRECTORY       builds the module and the crates again and compares them
+    python3 scripts/release.py npm DIRECTORY          builds the npm package again and compares it
 
-DIRECTORY contains the packages and core.wasm. If a registry already has a version, its contents must have the
+The first commands are steps of the workflow release. The last two run on another computer before the approval,
+in a clone of the tag, as described in RELEASING.md. DIRECTORY contains the packages and core.wasm. If a registry already has a version, its contents must have the
 hash of the package in DIRECTORY, otherwise the script fails. It uses only the Python standard library.
 """
 import base64
@@ -16,7 +19,9 @@ import os
 import pathlib
 import re
 import subprocess
+import shutil
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -165,6 +170,54 @@ Each package has a bill of materials in CycloneDX format, in the file with the e
     pathlib.Path(file).write_text(text, encoding="utf-8", newline="\n")
 
 
+# Comparison with a build on another computer
+
+
+def compare(built, directory):
+    """Fails unless every built file has the hash in SHA256SUMS of the directory."""
+    lines = (directory / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    expected = {name: digest for digest, name in (line.split("  ", 1) for line in lines)}
+    different = []
+    for name, path in built.items():
+        same = sha256(path) == expected.get(name)
+        print(f"{'same     ' if same else 'DIFFERENT'}  {sha256(path)}  {name}")
+        if not same:
+            different.append(name)
+    if different:
+        raise SystemExit("do not approve this release")
+
+
+def clean():
+    """Uncommitted changes would end up in the packages."""
+    if run("git", "status", "--porcelain", cwd=ROOT).strip():
+        raise SystemExit("the working tree has changes, use a new clone of the tag")
+    print(f"commit {run('git', 'rev-parse', 'HEAD', cwd=ROOT).strip()}, version {version()}")
+
+
+def compare_crates(directory):
+    clean()
+    target = pathlib.Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
+    subprocess.run(["sh", "typescript/scripts/build-module.sh"], check=True, cwd=ROOT)
+    subprocess.run(["cargo", "package", "--locked", *(o for crate in CRATES for o in ("-p", crate))],
+                   check=True, cwd=ROOT)
+    built = {crate_file(directory, crate).name: target / "package" / crate_file(directory, crate).name
+             for crate in CRATES}
+    compare({MODULE: target / "wasm32-unknown-unknown/release/quansium_wasm.wasm", **built}, directory)
+
+
+def compare_npm(directory):
+    """Uses the module of the release, which compare_crates has compared."""
+    clean()
+    npm, folder = shutil.which("npm"), ROOT / "typescript"
+    subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], check=True, cwd=folder)
+    with tempfile.TemporaryDirectory() as temporary:
+        module = pathlib.Path(temporary) / MODULE
+        shutil.copyfile(directory / MODULE, module)
+        subprocess.run(["node", "scripts/build.mjs", str(module)], check=True, cwd=folder)
+        subprocess.run([npm, "pack", "--ignore-scripts", "--pack-destination", temporary], check=True, cwd=folder)
+        compare({MODULE: module, npm_file(directory).name: npm_file(pathlib.Path(temporary))}, directory)
+
+
 # Registries
 
 
@@ -227,7 +280,9 @@ def published(directory):
 
 
 def main():
-    command, directory = sys.argv[1], pathlib.Path(sys.argv[2])
+    if len(sys.argv) < 3:
+        raise SystemExit(__doc__)
+    command, directory = sys.argv[1], pathlib.Path(sys.argv[2]).resolve()
     if command == "sboms":
         sboms(directory)
     elif command == "sums":
@@ -239,6 +294,10 @@ def main():
         print(f"crates={' '.join(crates)}\nnpm={' '.join(packages)}")
     elif command == "published":
         published(directory)
+    elif command == "crates":
+        compare_crates(directory)
+    elif command == "npm":
+        compare_npm(directory)
     else:
         raise SystemExit(__doc__)
 

@@ -1,0 +1,54 @@
+[
+  {
+    "name": "P-256 public key, two fixed inputs",
+    "control": false,
+    "samples": 250000,
+    "max_t": 3.27,
+    "t": -3.27,
+    "mean_difference_ns": -81.344,
+    "median_ns": [
+      613949,
+      614074
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key, two fixed inputs",
+    "control": true,
+    "samples": 250000,
+    "max_t": 0.88,
+    "t": -0.88,
+    "mean_difference_ns": -25.838,
+    "median_ns": [
+      633601,
+      633591
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step scalar multiplication, fixed or random input",
+    "control": false,
+    "samples": 250000,
+    "max_t": 2.33,
+    "t": -2.33,
+    "mean_difference_ns": -41.22,
+    "median_ns": [
+      614946,
+      614986
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step scalar multiplication, fixed or random input",
+    "control": true,
+    "samples": 250000,
+    "max_t": 0.58,
+    "t": 0.58,
+    "mean_difference_ns": 9.452,
+    "median_ns": [
+      610052,
+      610038
+    ],
+    "over_threshold": false
+  }
+]

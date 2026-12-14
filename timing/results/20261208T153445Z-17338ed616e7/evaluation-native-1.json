@@ -1,0 +1,164 @@
+{
+  "AES-256-GCM decryption of 1 kB, control with the first tag byte wrong in both, aes-gcm": {
+    "samples": 1000000,
+    "max_t": 1.29,
+    "median_ns": [
+      431,
+      431
+    ],
+    "leak_suspected": false
+  },
+  "AES-256-GCM decryption of 1 kB, first or last tag byte wrong, aes-gcm": {
+    "samples": 1000000,
+    "max_t": 29.02,
+    "median_ns": [
+      431,
+      431
+    ],
+    "leak_suspected": true
+  },
+  "ECDSA P-256 signing, fixed or random private key, p256": {
+    "samples": 250000,
+    "max_t": 1.83,
+    "median_ns": [
+      573043,
+      573043
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, control with one pool, fips203": {
+    "samples": 1000000,
+    "max_t": 0.69,
+    "median_ns": [
+      78046,
+      78046
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, control with one pool, libcrux-ml-kem": {
+    "samples": 1000000,
+    "max_t": 1.2,
+    "median_ns": [
+      25458,
+      25458
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, control with one pool, ml-kem": {
+    "samples": 1000000,
+    "max_t": 1.89,
+    "median_ns": [
+      129563,
+      129563
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, control with two valid pools, fips203": {
+    "samples": 1000000,
+    "max_t": 0.63,
+    "median_ns": [
+      78066,
+      78066
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, control with two valid pools, libcrux-ml-kem": {
+    "samples": 1000000,
+    "max_t": 4.96,
+    "median_ns": [
+      25498,
+      25498
+    ],
+    "leak_suspected": true
+  },
+  "ML-KEM-768 decapsulation, control with two valid pools, ml-kem": {
+    "samples": 1000000,
+    "max_t": 2.72,
+    "median_ns": [
+      129573,
+      129573
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, fixed or random secret vector, fips203": {
+    "samples": 1000000,
+    "max_t": 10.73,
+    "median_ns": [
+      77886,
+      77886
+    ],
+    "leak_suspected": true
+  },
+  "ML-KEM-768 decapsulation, fixed or random secret vector, libcrux-ml-kem": {
+    "samples": 1000000,
+    "max_t": 7.8,
+    "median_ns": [
+      25958,
+      25958
+    ],
+    "leak_suspected": true
+  },
+  "ML-KEM-768 decapsulation, fixed or random secret vector, ml-kem": {
+    "samples": 1000000,
+    "max_t": 7.13,
+    "median_ns": [
+      129633,
+      129633
+    ],
+    "leak_suspected": true
+  },
+  "ML-KEM-768 decapsulation, two fixed secret vectors, fips203": {
+    "samples": 1000000,
+    "max_t": 6.31,
+    "median_ns": [
+      77876,
+      77876
+    ],
+    "leak_suspected": true
+  },
+  "ML-KEM-768 decapsulation, two fixed secret vectors, libcrux-ml-kem": {
+    "samples": 1000000,
+    "max_t": 32.55,
+    "median_ns": [
+      25498,
+      25488
+    ],
+    "leak_suspected": true
+  },
+  "ML-KEM-768 decapsulation, two fixed secret vectors, ml-kem": {
+    "samples": 1000000,
+    "max_t": 2.04,
+    "median_ns": [
+      129453,
+      129453
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, valid or random ciphertext, fips203": {
+    "samples": 1000000,
+    "max_t": 1.55,
+    "median_ns": [
+      78077,
+      78077
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, valid or random ciphertext, libcrux-ml-kem": {
+    "samples": 1000000,
+    "max_t": 1.43,
+    "median_ns": [
+      25478,
+      25478
+    ],
+    "leak_suspected": false
+  },
+  "ML-KEM-768 decapsulation, valid or random ciphertext, ml-kem": {
+    "samples": 1000000,
+    "max_t": 0.91,
+    "median_ns": [
+      129572,
+      129572
+    ],
+    "leak_suspected": false
+  }
+}

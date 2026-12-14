@@ -1,0 +1,210 @@
+[
+  {
+    "name": "P-256 private key reduction, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 49.22,
+    "t": -49.22,
+    "mean_difference_ns": -0.474,
+    "median_ns": [
+      311,
+      311
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "P-256 private key reduction, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.08,
+    "t": 1.08,
+    "mean_difference_ns": 0.011,
+    "median_ns": [
+      311,
+      311
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 9.75,
+    "t": -9.75,
+    "mean_difference_ns": -0.098,
+    "median_ns": [
+      481,
+      481
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "multiplication chain, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.08,
+    "t": -1.08,
+    "mean_difference_ns": -0.001,
+    "median_ns": [
+      481,
+      481
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step bytes to integer, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.78,
+    "t": 0.78,
+    "mean_difference_ns": 0.007,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step bytes to integer, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.47,
+    "t": -1.47,
+    "mean_difference_ns": -0.013,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step remainder, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.81,
+    "t": 0.81,
+    "mean_difference_ns": 0.007,
+    "median_ns": [
+      311,
+      311
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step remainder, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.26,
+    "t": 1.26,
+    "mean_difference_ns": 0.011,
+    "median_ns": [
+      311,
+      311
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step add one and encode, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.04,
+    "t": -1.04,
+    "mean_difference_ns": -0.009,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step add one and encode, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.26,
+    "t": 0.26,
+    "mean_difference_ns": 0.002,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step erase, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.41,
+    "t": 0.41,
+    "mean_difference_ns": 0.004,
+    "median_ns": [
+      40,
+      40
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step erase, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.43,
+    "t": 0.43,
+    "mean_difference_ns": 0.005,
+    "median_ns": [
+      40,
+      40
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "remainder variable in the divisor only, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.36,
+    "t": -1.36,
+    "mean_difference_ns": -0.018,
+    "median_ns": [
+      210,
+      210
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "remainder variable in the divisor only, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.44,
+    "t": -0.44,
+    "mean_difference_ns": -0.005,
+    "median_ns": [
+      210,
+      210
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "bitwise remainder, zero or random input",
+    "control": false,
+    "samples": 200000,
+    "max_t": 1.72,
+    "t": 1.72,
+    "mean_difference_ns": 0.063,
+    "median_ns": [
+      1974,
+      1974
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "bitwise remainder, zero or random input",
+    "control": true,
+    "samples": 200000,
+    "max_t": 2.2,
+    "t": -2.2,
+    "mean_difference_ns": -0.006,
+    "median_ns": [
+      1974,
+      1974
+    ],
+    "over_threshold": false
+  }
+]

@@ -1,0 +1,210 @@
+[
+  {
+    "name": "account key derivation",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 2.55,
+    "t": -2.55,
+    "mean_difference_ns": -0.086,
+    "median_ns": [
+      4218,
+      4218
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "account key derivation",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 2.16,
+    "t": 2.16,
+    "mean_difference_ns": 0.064,
+    "median_ns": [
+      4208,
+      4208
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.36,
+    "t": 1.36,
+    "mean_difference_ns": 0.058,
+    "median_ns": [
+      752,
+      752
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 2.02,
+    "t": 2.02,
+    "mean_difference_ns": 0.081,
+    "median_ns": [
+      742,
+      742
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "AES-256-GCM tag check",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.73,
+    "t": -1.73,
+    "mean_difference_ns": -0.04,
+    "median_ns": [
+      2294,
+      2294
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "AES-256-GCM tag check",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.37,
+    "t": 1.37,
+    "mean_difference_ns": 0.032,
+    "median_ns": [
+      2304,
+      2304
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 18.91,
+    "t": 18.91,
+    "mean_difference_ns": 0.368,
+    "median_ns": [
+      1653,
+      1653
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "multiplication chain",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.8,
+    "t": 0.8,
+    "mean_difference_ns": 0.017,
+    "median_ns": [
+      1523,
+      1523
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction, two fixed inputs",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 4.02,
+    "t": 4.02,
+    "mean_difference_ns": 0.076,
+    "median_ns": [
+      752,
+      752
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction, two fixed inputs",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.0,
+    "t": 1.0,
+    "mean_difference_ns": 0.047,
+    "median_ns": [
+      751,
+      751
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 3.46,
+    "t": 3.46,
+    "mean_difference_ns": 0.111,
+    "median_ns": [
+      752,
+      752
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.86,
+    "t": 1.86,
+    "mean_difference_ns": 0.046,
+    "median_ns": [
+      752,
+      752
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 3.01,
+    "t": 3.01,
+    "mean_difference_ns": 0.821,
+    "median_ns": [
+      1643,
+      1643
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.61,
+    "t": -0.61,
+    "mean_difference_ns": -0.084,
+    "median_ns": [
+      1513,
+      1513
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step scalar multiplication, fixed or random input",
+    "control": false,
+    "samples": 250000,
+    "max_t": 8.96,
+    "t": -8.96,
+    "mean_difference_ns": -206.391,
+    "median_ns": [
+      581136,
+      581346
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "P-256 public key step scalar multiplication, fixed or random input",
+    "control": true,
+    "samples": 250000,
+    "max_t": 0.7,
+    "t": -0.7,
+    "mean_difference_ns": -16.28,
+    "median_ns": [
+      583070,
+      583070
+    ],
+    "over_threshold": false
+  }
+]

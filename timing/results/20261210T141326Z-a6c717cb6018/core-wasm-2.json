@@ -1,0 +1,210 @@
+[
+  {
+    "name": "P-256 public key",
+    "control": false,
+    "samples": 250000,
+    "max_t": 12.57,
+    "t": -12.57,
+    "mean_difference_ns": -229.51,
+    "median_ns": [
+      591037,
+      591298
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "P-256 public key",
+    "control": true,
+    "samples": 250000,
+    "max_t": 1.06,
+    "t": -1.06,
+    "mean_difference_ns": -37.181,
+    "median_ns": [
+      589474,
+      589485
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "measurement only",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 2.05,
+    "t": 2.05,
+    "mean_difference_ns": 0.02,
+    "median_ns": [
+      70,
+      70
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "measurement only",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.28,
+    "t": -1.28,
+    "mean_difference_ns": -0.018,
+    "median_ns": [
+      70,
+      70
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.37,
+    "t": 1.37,
+    "mean_difference_ns": 0.348,
+    "median_ns": [
+      1653,
+      1653
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.96,
+    "t": 1.96,
+    "mean_difference_ns": 0.027,
+    "median_ns": [
+      1522,
+      1522
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 10.4,
+    "t": 10.4,
+    "mean_difference_ns": 0.263,
+    "median_ns": [
+      1643,
+      1643
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "multiplication chain, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.0,
+    "t": 1.0,
+    "mean_difference_ns": 0.004,
+    "median_ns": [
+      1483,
+      1483
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key, two fixed inputs",
+    "control": false,
+    "samples": 250000,
+    "max_t": 4.02,
+    "t": 4.02,
+    "mean_difference_ns": 97.243,
+    "median_ns": [
+      591378,
+      591358
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key, two fixed inputs",
+    "control": true,
+    "samples": 250000,
+    "max_t": 1.13,
+    "t": 1.13,
+    "mean_difference_ns": 34.844,
+    "median_ns": [
+      592611,
+      592601
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step parsing, fixed or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.55,
+    "t": -0.55,
+    "mean_difference_ns": -0.009,
+    "median_ns": [
+      90,
+      90
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step parsing, fixed or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.51,
+    "t": 0.51,
+    "mean_difference_ns": 0.0,
+    "median_ns": [
+      81,
+      81
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step scalar multiplication, fixed or random input",
+    "control": false,
+    "samples": 250000,
+    "max_t": 3.44,
+    "t": 3.44,
+    "mean_difference_ns": 66.097,
+    "median_ns": [
+      588392,
+      588332
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step scalar multiplication, fixed or random input",
+    "control": true,
+    "samples": 250000,
+    "max_t": 1.96,
+    "t": 1.96,
+    "mean_difference_ns": 42.27,
+    "median_ns": [
+      589104,
+      589094
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step affine coordinates and encoding, fixed or random input",
+    "control": false,
+    "samples": 250000,
+    "max_t": 4.11,
+    "t": 4.11,
+    "mean_difference_ns": 0.621,
+    "median_ns": [
+      9047,
+      9047
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step affine coordinates and encoding, fixed or random input",
+    "control": true,
+    "samples": 250000,
+    "max_t": 2.0,
+    "t": -2.0,
+    "mean_difference_ns": -0.327,
+    "median_ns": [
+      9047,
+      9047
+    ],
+    "over_threshold": false
+  }
+]

@@ -24,10 +24,12 @@ The toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml).
 
 ```sh
 cargo test --workspace --all-features
-cargo build --release -p quansium-wasm --target wasm32-unknown-unknown
+sh typescript/scripts/build-module.sh
 ```
 
-The TypeScript package needs Node.js 22 or later. Its build compiles the module with cargo.
+`build-module.sh` builds the WebAssembly module of the TypeScript package and prints its SHA-256. On Linux the same commit gives the same bytes in every directory, and CI compares two builds.
+
+The TypeScript package needs Node.js 22 or later. Its build runs `build-module.sh`, which needs cargo and a POSIX shell.
 
 ```sh
 cd typescript

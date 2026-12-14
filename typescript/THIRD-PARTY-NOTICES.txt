@@ -1,0 +1,142 @@
+Third-party notices of @quansium/core
+
+The module core.wasm contains the following third-party code in compiled form. This file is written by
+scripts/notices.py in the repository https://github.com/Quansium/core.
+
+Used under the Apache License 2.0, whose text is in the file LICENSE:
+
+* aead 0.6.1, https://crates.io/crates/aead/0.6.1
+* aes 0.9.4, https://crates.io/crates/aes/0.9.4
+* aes-gcm 0.11.1, https://crates.io/crates/aes-gcm/0.11.1
+* argon2 0.6.0, https://crates.io/crates/argon2/0.6.0
+* base16ct 1.0.0, https://crates.io/crates/base16ct/1.0.0
+* base64ct 1.8.3, https://crates.io/crates/base64ct/1.8.3
+* blake2 0.11.0, https://crates.io/crates/blake2/0.11.0
+* block-buffer 0.10.4, https://crates.io/crates/block-buffer/0.10.4
+* block-buffer 0.12.1, https://crates.io/crates/block-buffer/0.12.1
+* cfg-if 1.0.5, https://crates.io/crates/cfg-if/1.0.5
+* cipher 0.5.2, https://crates.io/crates/cipher/0.5.2
+* cmov 0.5.4, https://crates.io/crates/cmov/0.5.4
+* const-oid 0.10.3, https://crates.io/crates/const-oid/0.10.3
+* cpubits 0.1.1, https://crates.io/crates/cpubits/0.1.1
+* crypto-bigint 0.7.11, https://crates.io/crates/crypto-bigint/0.7.11
+* crypto-common 0.1.7, https://crates.io/crates/crypto-common/0.1.7
+* crypto-common 0.2.2, https://crates.io/crates/crypto-common/0.2.2
+* ctr 0.10.1, https://crates.io/crates/ctr/0.10.1
+* ctutils 0.4.8, https://crates.io/crates/ctutils/0.4.8
+* der 0.8.3, https://crates.io/crates/der/0.8.3
+* digest 0.10.7, https://crates.io/crates/digest/0.10.7
+* digest 0.11.3, https://crates.io/crates/digest/0.11.3
+* ecdsa 0.17.1, https://crates.io/crates/ecdsa/0.17.1
+* elliptic-curve 0.14.3, https://crates.io/crates/elliptic-curve/0.14.3
+* ff 0.14.0, https://crates.io/crates/ff/0.14.0
+* fips204 0.5.0, https://crates.io/crates/fips204/0.5.0
+* fips205 0.5.0, https://crates.io/crates/fips205/0.5.0
+* getrandom 0.4.3, https://crates.io/crates/getrandom/0.4.3
+* ghash 0.6.0, https://crates.io/crates/ghash/0.6.0
+* group 0.14.0, https://crates.io/crates/group/0.14.0
+* hkdf 0.13.0, https://crates.io/crates/hkdf/0.13.0
+* hmac 0.13.0, https://crates.io/crates/hmac/0.13.0
+* hybrid-array 0.4.15, https://crates.io/crates/hybrid-array/0.4.15
+* inout 0.2.6, https://crates.io/crates/inout/0.2.6
+* keccak 0.1.6, https://crates.io/crates/keccak/0.1.6
+* num-traits 0.2.19, https://crates.io/crates/num-traits/0.2.19
+* p256 0.14.0, https://crates.io/crates/p256/0.14.0
+* polyval 0.7.3, https://crates.io/crates/polyval/0.7.3
+* primefield 0.14.0, https://crates.io/crates/primefield/0.14.0
+* primeorder 0.14.0, https://crates.io/crates/primeorder/0.14.0
+* rand_core 0.6.4, https://crates.io/crates/rand_core/0.6.4
+* rand_core 0.10.1, https://crates.io/crates/rand_core/0.10.1
+* rfc6979 0.6.0, https://crates.io/crates/rfc6979/0.6.0
+* sec1 0.8.1, https://crates.io/crates/sec1/0.8.1
+* sha2 0.10.9, https://crates.io/crates/sha2/0.10.9
+* sha2 0.11.3, https://crates.io/crates/sha2/0.11.3
+* sha3 0.10.9, https://crates.io/crates/sha3/0.10.9
+* signature 3.0.0, https://crates.io/crates/signature/3.0.0
+* typenum 1.20.1, https://crates.io/crates/typenum/1.20.1
+* universal-hash 0.6.1, https://crates.io/crates/universal-hash/0.6.1
+* wnaf 0.14.1, https://crates.io/crates/wnaf/0.14.1
+* zeroize 1.9.2, https://crates.io/crates/zeroize/1.9.2
+* The Rust standard library, https://github.com/rust-lang/rust
+
+================================================================================
+generic-array 0.14.7, MIT
+================================================================================
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Bartłomiej Kamiński
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+subtle 2.6.1, BSD-3-Clause
+================================================================================
+
+Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
+Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
+
+================================================================================
+English word list of BIP-39 by Marek Palatinus, Pavol Rusnak, Aaron Voisine and Sean Bowe, MIT
+================================================================================
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1455,7 +1455,12 @@ fn recovery_request() -> (String, String) {
 
 #[test]
 fn the_vectors_match_the_files() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vectors");
+    let package = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    // Cargo adds this file to a published crate, which does not contain the vectors of the repository.
+    if package.join("Cargo.toml.orig").exists() {
+        return;
+    }
+    let dir = package.join("../../vectors");
     let write = std::env::var_os("QUANSIUM_WRITE_VECTORS").is_some_and(|v| v == "1");
     for (name, content) in [
         key_derivation(),

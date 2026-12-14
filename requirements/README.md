@@ -8,7 +8,6 @@ This list connects every MUST requirement of [Core](https://github.com/Quansium/
 | Status | Meaning |
 | --- | --- |
 | Covered | Tests, checks or a documented review cover the requirement |
-| Security review | Tests cover a part, and the rest is settled by the security review before the first release |
 | Phase 5 | The function is added with the privacy module |
 
 | Requirement | Subject | Evidence | Status |
@@ -37,8 +36,8 @@ This list connects every MUST requirement of [Core](https://github.com/Quansium/
 | CORE-022 | Argon2id and AES-256-GCM with the set parameters | [`the_header_has_the_layout_of_the_specification`](../crates/quansium-core/src/vault.rs), [`parameters_are_checked_against_the_accepted_ranges`](../crates/quansium-core/src/vault.rs), [`aes_256_gcm_passes_the_wycheproof_vectors`](../crates/quansium-core/src/backend.rs) | Covered |
 | CORE-023 | Recovery keys with SLH-DSA-SHA2-192s | [`recovery_key_matches_the_independent_values`](../crates/quansium-core/src/derivation.rs), [`recovery_requests_are_signed_with_the_recovery_key`](../crates/quansium-core/src/signing.rs), [`reference`](../.github/workflows/ci.yml) | Covered |
 | CORE-101 | No own implementation of ML-DSA, SLH-DSA or ML-KEM on secret data | [Review](#core-101) | Covered |
-| CORE-102 | Secret types that erase their memory and cannot be printed or copied | [`secret_types_erase_their_memory_on_drop`](../crates/quansium-core/src/secret.rs), [`compile_fail,E0599`](../crates/quansium-core/src/secret.rs), [`compile_fail,E0277`](../crates/quansium-core/src/secret.rs), [`a_phrase_erases_its_memory_on_drop`](../crates/quansium-core/src/phrase.rs) | Security review |
-| CORE-103 | No timing or memory access that depends on secrets | [Results of the timing tests](../timing/results/README.md) | Security review |
+| CORE-102 | Secret types that erase their memory and cannot be printed or copied | [`secret_types_erase_their_memory_on_drop`](../crates/quansium-core/src/secret.rs), [`compile_fail,E0599`](../crates/quansium-core/src/secret.rs), [`compile_fail,E0277`](../crates/quansium-core/src/secret.rs), [`a_phrase_erases_its_memory_on_drop`](../crates/quansium-core/src/phrase.rs), [`creating and restoring a session leave no secret`](../typescript/test/memory.test.mjs), [`writing and opening a vault leave no secret`](../typescript/test/memory.test.mjs), [`deriving an account key leaves no secret`](../typescript/test/memory.test.mjs), [`signing leaves no secret`](../typescript/test/memory.test.mjs), [`recovery leaves no secret`](../typescript/test/memory.test.mjs), [Review](security-review.md#erasure-of-secrets) | Covered |
+| CORE-103 | No timing or memory access that depends on secrets | [Results of the timing tests](../timing/results/README.md), [`ecdsa_p256_signs_like_the_library_for_every_mask`](../crates/quansium-core/src/backend.rs), [Review](security-review.md#constant-time) | Covered |
 | CORE-104 | Randomness of the platform, failure ends the operation | [`a_failed_random_source_ends_signing`](../crates/quansium-core/src/signing.rs), [`p256_public_key_needs_the_random_source`](../crates/quansium-core/src/derivation.rs), [`a_failure_is_kept_and_leaves_zeros`](../crates/quansium-core/src/random.rs), [`ends an operation when the random source fails`](../typescript/test/suite.mjs) | Covered |
 | CORE-105 | Untrusted input causes no panic or unbounded allocation | Lints against code that can panic in [`Cargo.toml`](../Cargo.toml), [`fuzz`](../.github/workflows/ci.yml), [`parameters_are_checked_against_the_accepted_ranges`](../crates/quansium-core/src/vault.rs), [`null_pointers_return_an_invalid_argument`](../crates/quansium-wasm/src/ffi.rs) | Covered |
 | CORE-106 | No `unsafe` outside the boundary | [`#![forbid(unsafe_code)]`](../crates/quansium-core/src/lib.rs), [`#![forbid(unsafe_code)]`](../crates/quansium-verify/src/lib.rs), [`undocumented_unsafe_blocks`](../Cargo.toml), [Review](#core-106) | Covered |
@@ -61,6 +60,8 @@ This list connects every MUST requirement of [Core](https://github.com/Quansium/
 ## Reviews
 
 These reviews cover what a test cannot show. They were made inside the project on 14 December 2026 for version 0.1.0, not by an external auditor, and are repeated when the code they describe changes.
+
+The erasure of secrets, constant time and the boundary to JavaScript have a report of their own, the [security review](security-review.md).
 
 ### CORE-006
 

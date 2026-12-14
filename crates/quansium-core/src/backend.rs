@@ -100,7 +100,8 @@ pub(crate) trait EcdsaP256Signer {
     /// Signs the digest `digest` with the private key `d`, returning `(r, s)`. The nonce follows RFC
     /// 6979 with SHA-256 and 32 bytes from `rng` as additional data, as in Section 3.6 of the RFC.
     /// The nonce is multiplied with a new random mask from `rng`, as the private key is for its public
-    /// key, and nothing else is multiplied with the base point. The signature is the same for every mask.
+    /// key, and nothing else is multiplied with the base point. The nonce is inverted and the private key is
+    /// used only as a product with a second random mask. The signature is the same for all masks.
     ///
     /// # Errors
     ///
@@ -295,11 +296,18 @@ impl EcdsaP256Signer for P256 {
         let key = Self::scalar(d).ok_or(Error::Backend)?;
         let mut extra = Zeroizing::new([0u8; 32]);
         TryRng::try_fill_bytes(rng, extra.as_mut_slice())?;
-        let mut mask = Zeroizing::new([0u8; P256_INPUT_LEN]);
-        TryRng::try_fill_bytes(rng, mask.as_mut_slice())?;
-        let mask = Self::scalar(&p256_private_key(&mask)).ok_or(Error::Backend)?;
+        let mut random_scalar = || -> Result<Zeroizing<Scalar>, Error> {
+            let mut x = Zeroizing::new([0u8; P256_INPUT_LEN]);
+            TryRng::try_fill_bytes(rng, x.as_mut_slice())?;
+            Self::scalar(&p256_private_key(&x)).ok_or(Error::Backend)
+        };
+        let mask = random_scalar()?;
+        let factor = random_scalar()?;
 
         let z = <Scalar as Reduce<U256>>::reduce(&U256::from_be_slice(digest));
+        // `s = k^-1 * (z + r * d)` is computed as `(k * f)^-1 * (z * f + r * (d * f))` for the factor `f`.
+        let z_masked = Zeroizing::new(z * *factor);
+        let key_masked = Zeroizing::new(*key * *factor);
         let order: U256 = *NistP256::ORDER;
         let mut nonces = rfc6979::KGenerator::<sha2::Sha256, U256>::new(d, digest, extra.as_slice(), &order);
         loop {
@@ -308,9 +316,10 @@ impl EcdsaP256Signer for P256 {
             let k = Self::scalar(&k).ok_or(Error::Backend)?;
             let x = Self::masked_mul(&k, &mask).x();
             let r = <Scalar as Reduce<U256>>::reduce(&U256::from_be_slice(&x));
-            let k_inv: Option<Scalar> = k.invert().into();
-            let k_inv = Zeroizing::new(k_inv.ok_or(Error::Backend)?);
-            let s = *k_inv * (z + r * *key);
+            let k_masked = Zeroizing::new(*k * *factor);
+            let inverse: Option<Scalar> = k_masked.invert().into();
+            let inverse = Zeroizing::new(inverse.ok_or(Error::Backend)?);
+            let s = *inverse * (*z_masked + r * *key_masked);
             // A zero in the signature needs another nonce. It has a probability of about 2^-256.
             if !bool::from(r.is_zero() | s.is_zero()) {
                 return Ok((r.to_repr().into(), s.to_repr().into()));
@@ -706,8 +715,8 @@ mod tests {
             if i > 0 {
                 random::fill(&mut digest).unwrap();
             }
-            // 32 bytes for the nonce, then 48 bytes for the mask.
-            let mut data = [0; 80];
+            // 32 bytes for the nonce, then 48 bytes for each mask.
+            let mut data = [0; 128];
             random::fill(&mut data).unwrap();
             let got = EcdsaP256::sign_prehash(&d, &digest, &mut Rng::new(random::fixed(&data)));
             let other = EcdsaP256::sign_prehash(&d, &digest, &mut Rng::new(random::fixed(&data[..32])));
@@ -723,21 +732,26 @@ mod tests {
     }
 
     #[test]
-    fn ecdsa_p256_reports_a_random_source_that_fails_for_the_mask() {
-        let mut calls = 0;
-        let mut rng = Rng::new(|buf: &mut [u8]| {
-            calls += 1;
-            buf.fill(1);
-            if calls == 1 {
-                Ok(())
+    fn ecdsa_p256_reports_a_random_source_that_fails_for_a_mask() {
+        // The nonce takes the first call, and each mask one more.
+        for working in 1..=3 {
+            let mut calls = 0;
+            let mut rng = Rng::new(|buf: &mut [u8]| {
+                calls += 1;
+                buf.fill(1);
+                if calls <= working {
+                    Ok(())
+                } else {
+                    Err(Error::RandomSource)
+                }
+            });
+            let got = EcdsaP256::sign_prehash(&[1; 32], &[1; 32], &mut rng);
+            if working < 3 {
+                assert_eq!(got, Err(Error::RandomSource));
             } else {
-                Err(Error::RandomSource)
+                assert!(got.is_ok());
             }
-        });
-        assert_eq!(
-            EcdsaP256::sign_prehash(&[1; 32], &[1; 32], &mut rng),
-            Err(Error::RandomSource)
-        );
+        }
     }
 
     #[test]

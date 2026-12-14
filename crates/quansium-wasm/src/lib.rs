@@ -17,6 +17,7 @@
 
 pub mod api;
 pub mod ffi;
+mod stack;
 
 /// An error of an export.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

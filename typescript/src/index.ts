@@ -203,6 +203,8 @@ interface Exports {
 class Frame {
   readonly #exports: Exports;
   readonly #buffers: Array<readonly [number, number]> = [];
+  /** Whether the instance had no memory for a buffer. */
+  exhausted = false;
 
   constructor(exports: Exports) {
     this.#exports = exports;
@@ -212,13 +214,17 @@ class Frame {
   alloc(len: number): number {
     if (len === 0) return 0;
     const ptr = this.#exports.alloc(len);
-    if (ptr === 0) throw new RangeError('Core could not allocate memory');
+    if (ptr === 0) {
+      this.exhausted = true;
+      throw new RangeError('Core could not allocate memory');
+    }
     this.#buffers.push([ptr, len]);
     return ptr;
   }
 
-  /** A buffer with a copy of `bytes`. */
+  /** A buffer with a copy of `bytes`. Other types are rejected, because their values would be converted. */
   input(bytes: Uint8Array): number {
+    if (!(bytes instanceof Uint8Array)) throw new CoreError(INVALID_ARGUMENT);
     const ptr = this.alloc(bytes.length);
     this.view(ptr, bytes.length).set(bytes);
     return ptr;
@@ -267,6 +273,18 @@ class Frame {
     for (const [ptr, len] of this.#buffers) this.#exports.free(ptr, len);
     this.#buffers.length = 0;
   }
+}
+
+/**
+ * Whether the error ended a call inside the instance: a trap, or an exhausted call stack, which is a
+ * `RangeError` or, in Firefox, an `InternalError`.
+ */
+function stopsInstance(error: unknown): boolean {
+  return (
+    error instanceof WebAssembly.RuntimeError ||
+    error instanceof RangeError ||
+    (error instanceof Error && error.name === 'InternalError')
+  );
 }
 
 /** Throws the error of a status other than 0. */
@@ -379,12 +397,19 @@ function instantiate(module: WebAssembly.Module): Exports {
  * Quansium Core in one WebAssembly instance.
  *
  * Besides the errors of its description, a method throws a {@link CoreError} with the code 2001 if a
- * backend fails, which marks a defect, and a `RangeError` if a buffer cannot be allocated. After a trap,
- * a `WebAssembly.RuntimeError`, the instance is replaced by a new one and all sessions end.
+ * backend fails, which marks a defect, with the code 3001 if bytes are not a `Uint8Array`, and a
+ * `RangeError` if a buffer cannot be allocated. After a trap, a `WebAssembly.RuntimeError`, and after an
+ * exhausted call stack the instance is replaced by a new one and all sessions end. Their handles are not
+ * used again.
  */
 export class Core {
   readonly #module: WebAssembly.Module;
-  #exports: Exports;
+  /** Undefined after a trap, until the next call. */
+  #exports: Exports | undefined;
+  /** The last handle that was returned. */
+  #last = 0;
+  /** The last handle that was returned before the current instance, which counts its sessions from 1. */
+  #before = 0;
 
   private constructor(module: WebAssembly.Module) {
     this.#module = module;
@@ -403,24 +428,38 @@ export class Core {
     return new Core(await compile(source ?? new URL('./core.wasm', import.meta.url)));
   }
 
+  /** Records the session that the instance opened and returns its handle, which is never returned again. */
+  #opened(own: number): number {
+    this.#last = this.#before + own;
+    return this.#last;
+  }
+
+  /** The number of a session in the current instance, or 0, which is never open, for an earlier handle. */
+  #own(handle: number): number {
+    return Math.max(u32(handle) - this.#before, 0);
+  }
+
   /**
-   * Runs one call with its buffers. If the instance stops with a trap, it is replaced by a new one,
-   * so all sessions end, as set in the design of Core, and the error is thrown again.
+   * Runs one call with its buffers. If the instance is stopped by a trap or by an exhausted call stack, the
+   * next call gets a new one, so all sessions end, as set in the design of Core, and the error is thrown
+   * again. The memory of the stopped instance is overwritten, because Core could not erase its secrets.
    */
   #call<T>(body: (exports: Exports, frame: Frame) => T): T {
-    const exports = this.#exports;
+    const exports = (this.#exports ??= instantiate(this.#module));
     const frame = new Frame(exports);
-    let trapped = false;
+    let stopped = false;
     try {
       return body(exports, frame);
     } catch (error) {
-      if (error instanceof WebAssembly.RuntimeError) {
-        trapped = true;
-        this.#exports = instantiate(this.#module);
+      if (!frame.exhausted && stopsInstance(error)) {
+        stopped = true;
+        this.#exports = undefined;
+        this.#before = this.#last;
+        new Uint8Array(exports.memory.buffer).fill(0);
       }
       throw error;
     } finally {
-      if (!trapped) frame.release();
+      if (!stopped) frame.release();
     }
   }
 
@@ -438,7 +477,7 @@ export class Core {
       const phrase = f.alloc(PHRASE_CAPACITY);
       const len = f.alloc(4);
       check(x.session_create(handle, phrase, len));
-      return { handle: f.u32(handle), backupPhrase: f.text(phrase, f.u32(len)) };
+      return { handle: this.#opened(f.u32(handle)), backupPhrase: f.text(phrase, f.u32(len)) };
     });
   }
 
@@ -456,7 +495,7 @@ export class Core {
       const phrase = f.secret(bytes);
       const handle = f.alloc(4);
       check(x.session_restore(phrase, len, handle));
-      return f.u32(handle);
+      return this.#opened(f.u32(handle));
     });
   }
 
@@ -477,7 +516,7 @@ export class Core {
       const p = f.secret(bytes);
       const handle = f.alloc(4);
       check(x.session_open_vault(v, vault.length, p, len, handle));
-      return f.u32(handle);
+      return this.#opened(f.u32(handle));
     });
   }
 
@@ -496,7 +535,7 @@ export class Core {
       const len = bytes.length;
       const p = f.secret(bytes);
       const out = f.alloc(VAULT_LEN);
-      check(x.session_write_vault(u32(handle), p, len, out));
+      check(x.session_write_vault(this.#own(handle), p, len, out));
       return f.read(out, VAULT_LEN);
     });
   }
@@ -508,7 +547,7 @@ export class Core {
    *   handle.
    */
   closeSession(handle: number): void {
-    this.#call((x) => check(x.session_close(u32(handle))));
+    this.#call((x) => check(x.session_close(this.#own(handle))));
   }
 
   /**
@@ -532,7 +571,7 @@ export class Core {
       const commitment = f.alloc(32);
       check(
         x.session_account_public_key(
-          u32(handle),
+          this.#own(handle),
           u64(key.chainId),
           u32(key.accountIndex),
           u32(key.keyIndex),
@@ -575,7 +614,7 @@ export class Core {
       const len = f.alloc(4);
       check(
         x.session_sign_operation(
-          u32(handle),
+          this.#own(handle),
           u64(key.chainId),
           u32(key.accountIndex),
           u32(key.keyIndex),
@@ -610,7 +649,7 @@ export class Core {
       const len = f.alloc(4);
       check(
         x.session_sign_message(
-          u32(handle),
+          this.#own(handle),
           u64(key.chainId),
           u32(key.accountIndex),
           u32(key.keyIndex),

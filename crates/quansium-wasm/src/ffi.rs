@@ -13,6 +13,8 @@
 //!
 //! Outputs are written only on success, except for lengths. A status of 0 means success, any other
 //! value is the code of the error.
+//!
+//! Every export that reaches a secret runs inside `stack::erased`, which erases the stack of the call.
 
 #![allow(unsafe_code)]
 
@@ -28,6 +30,7 @@ use crate::api::{
     self, FIELD_CAPACITY, MLDSA_PUBLIC_KEY_LEN, OPERATION_FIXED_LEN, Operation, P256_PUBLIC_KEY_LEN,
     PHRASE_CAPACITY, RECOVERY_PUBLIC_KEY_LEN,
 };
+use crate::stack::erased;
 
 /// The sessions of the instance.
 static SESSIONS: Mutex<Sessions> = Mutex::new(Sessions::new());
@@ -166,17 +169,15 @@ pub unsafe extern "C" fn session_create(
     phrase_len_out: *mut u8,
 ) -> u32 {
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            let phrase = array_mut::<PHRASE_CAPACITY>(phrase_out)?;
-            // Check the small outputs before a session is opened.
-            write_u32(handle_out, 0)?;
-            write_u32(phrase_len_out, 0)?;
-            let (handle, len) = api::create(&mut sessions(), phrase)?;
-            write_u32(handle_out, handle as usize)?;
-            write_u32(phrase_len_out, len)
-        })()
-    })
+    status(erased(|| unsafe {
+        let phrase = array_mut::<PHRASE_CAPACITY>(phrase_out)?;
+        // Check the small outputs before a session is opened.
+        write_u32(handle_out, 0)?;
+        write_u32(phrase_len_out, 0)?;
+        let (handle, len) = api::create(&mut sessions(), phrase)?;
+        write_u32(handle_out, handle as usize)?;
+        write_u32(phrase_len_out, len)
+    }))
 }
 
 /// Restores a master secret from the backup phrase (`phrase_len` bytes of UTF-8) in a new session and
@@ -188,14 +189,12 @@ pub unsafe extern "C" fn session_create(
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn session_restore(phrase: *const u8, phrase_len: usize, handle_out: *mut u8) -> u32 {
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            let phrase = bytes(phrase, phrase_len)?;
-            write_u32(handle_out, 0)?;
-            let handle = api::restore(&mut sessions(), phrase)?;
-            write_u32(handle_out, handle as usize)
-        })()
-    })
+    status(erased(|| unsafe {
+        let phrase = bytes(phrase, phrase_len)?;
+        write_u32(handle_out, 0)?;
+        let handle = api::restore(&mut sessions(), phrase)?;
+        write_u32(handle_out, handle as usize)
+    }))
 }
 
 /// Opens a vault (`vault_len` bytes) with the password (`password_len` bytes of UTF-8 in Normalization
@@ -213,15 +212,13 @@ pub unsafe extern "C" fn session_open_vault(
     handle_out: *mut u8,
 ) -> u32 {
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            let vault = bytes(vault, vault_len)?;
-            let password = bytes(password, password_len)?;
-            write_u32(handle_out, 0)?;
-            let handle = api::open_vault(&mut sessions(), vault, password)?;
-            write_u32(handle_out, handle as usize)
-        })()
-    })
+    status(erased(|| unsafe {
+        let vault = bytes(vault, vault_len)?;
+        let password = bytes(password, password_len)?;
+        write_u32(handle_out, 0)?;
+        let handle = api::open_vault(&mut sessions(), vault, password)?;
+        write_u32(handle_out, handle as usize)
+    }))
 }
 
 /// Writes the master secret of a session to a new vault with the password (`password_len` bytes) and
@@ -238,19 +235,17 @@ pub unsafe extern "C" fn session_write_vault(
     vault_out: *mut u8,
 ) -> u32 {
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            let password = bytes(password, password_len)?;
-            let vault = array_mut::<VAULT_LEN>(vault_out)?;
-            api::write_vault(&sessions(), handle, password, vault)
-        })()
-    })
+    status(erased(|| unsafe {
+        let password = bytes(password, password_len)?;
+        let vault = array_mut::<VAULT_LEN>(vault_out)?;
+        api::write_vault(&sessions(), handle, password, vault)
+    }))
 }
 
 /// Closes a session and erases its master secret.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn session_close(handle: u32) -> u32 {
-    status(api::close(&mut sessions(), handle))
+    status(erased(|| api::close(&mut sessions(), handle)))
 }
 
 /// Closes every session and erases the master secrets. Returns 0.
@@ -283,18 +278,16 @@ pub unsafe extern "C" fn session_account_public_key(
         key_index,
     };
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            api::account_public_key(
-                &sessions(),
-                handle,
-                &key,
-                array_mut(mldsa_out)?,
-                array_mut(p256_out)?,
-                array_mut(commitment_out)?,
-            )
-        })()
-    })
+    status(erased(|| unsafe {
+        api::account_public_key(
+            &sessions(),
+            handle,
+            &key,
+            array_mut(mldsa_out)?,
+            array_mut(p256_out)?,
+            array_mut(commitment_out)?,
+        )
+    }))
 }
 
 /// Signs a user operation with an account key of a session, for the purpose 0 (operation) or 1
@@ -329,31 +322,29 @@ pub unsafe extern "C" fn session_sign_operation(
         key_index,
     };
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            let operation = operation(
-                fixed,
-                init_code,
-                init_code_len,
-                call_data,
-                call_data_len,
-                paymaster_and_data,
-                paymaster_and_data_len,
-            )?;
-            let field = array_mut::<FIELD_CAPACITY>(field_out)?;
-            write_u32(field_len_out, 0)?;
-            let len = api::sign_operation(
-                &sessions(),
-                handle,
-                &key,
-                purpose,
-                array(entry_point)?,
-                &operation,
-                field,
-            )?;
-            write_u32(field_len_out, len)
-        })()
-    })
+    status(erased(|| unsafe {
+        let operation = operation(
+            fixed,
+            init_code,
+            init_code_len,
+            call_data,
+            call_data_len,
+            paymaster_and_data,
+            paymaster_and_data_len,
+        )?;
+        let field = array_mut::<FIELD_CAPACITY>(field_out)?;
+        write_u32(field_len_out, 0)?;
+        let len = api::sign_operation(
+            &sessions(),
+            handle,
+            &key,
+            purpose,
+            array(entry_point)?,
+            &operation,
+            field,
+        )?;
+        write_u32(field_len_out, len)
+    }))
 }
 
 /// Signs the hash of an ERC-1271 message (32 bytes) for the account (20 bytes) with an account key of a
@@ -380,14 +371,12 @@ pub unsafe extern "C" fn session_sign_message(
         key_index,
     };
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            let field = array_mut::<FIELD_CAPACITY>(field_out)?;
-            write_u32(field_len_out, 0)?;
-            let len = api::sign_message(&sessions(), handle, &key, array(account)?, array(hash)?, field)?;
-            write_u32(field_len_out, len)
-        })()
-    })
+    status(erased(|| unsafe {
+        let field = array_mut::<FIELD_CAPACITY>(field_out)?;
+        write_u32(field_len_out, 0)?;
+        let len = api::sign_message(&sessions(), handle, &key, array(account)?, array(hash)?, field)?;
+        write_u32(field_len_out, len)
+    }))
 }
 
 /// Creates a recovery secret. Writes the recovery phrase to `phrase_out` ([`PHRASE_CAPACITY`] bytes),
@@ -404,15 +393,13 @@ pub unsafe extern "C" fn recovery_create(
     key_out: *mut u8,
 ) -> u32 {
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            let phrase = array_mut::<PHRASE_CAPACITY>(phrase_out)?;
-            let key = array_mut::<RECOVERY_PUBLIC_KEY_LEN>(key_out)?;
-            write_u32(phrase_len_out, 0)?;
-            let len = api::create_recovery(phrase, key)?;
-            write_u32(phrase_len_out, len)
-        })()
-    })
+    status(erased(|| unsafe {
+        let phrase = array_mut::<PHRASE_CAPACITY>(phrase_out)?;
+        let key = array_mut::<RECOVERY_PUBLIC_KEY_LEN>(key_out)?;
+        write_u32(phrase_len_out, 0)?;
+        let len = api::create_recovery(phrase, key)?;
+        write_u32(phrase_len_out, len)
+    }))
 }
 
 /// Derives the recovery key from the recovery phrase (`phrase_len` bytes of UTF-8) and writes it to
@@ -424,7 +411,9 @@ pub unsafe extern "C" fn recovery_create(
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn recovery_public_key(phrase: *const u8, phrase_len: usize, key_out: *mut u8) -> u32 {
     // SAFETY: the conditions of the module.
-    status(unsafe { (|| api::recovery_public_key(bytes(phrase, phrase_len)?, array_mut(key_out)?))() })
+    status(erased(|| unsafe {
+        api::recovery_public_key(bytes(phrase, phrase_len)?, array_mut(key_out)?)
+    }))
 }
 
 /// Signs a recovery request with the recovery phrase (`phrase_len` bytes of UTF-8), for the account (20
@@ -445,18 +434,16 @@ pub unsafe extern "C" fn recovery_sign(
     signature_out: *mut u8,
 ) -> u32 {
     // SAFETY: the conditions of the module.
-    status(unsafe {
-        (|| {
-            api::sign_recovery_request(
-                bytes(phrase, phrase_len)?,
-                chain_id,
-                array(account)?,
-                counter,
-                array(new_key)?,
-                array_mut(signature_out)?,
-            )
-        })()
-    })
+    status(erased(|| unsafe {
+        api::sign_recovery_request(
+            bytes(phrase, phrase_len)?,
+            chain_id,
+            array(account)?,
+            counter,
+            array(new_key)?,
+            array_mut(signature_out)?,
+        )
+    }))
 }
 
 /// Computes the key commitment of an ML-DSA-65 public key ([`MLDSA_PUBLIC_KEY_LEN`] bytes) and a P-256

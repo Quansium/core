@@ -77,7 +77,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  packages:
+  files:
     needs: module
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -139,7 +139,7 @@ jobs:
   # packages were built before, and cargo and npm only upload them.
   publish:
     if: github.event_name == 'push'
-    needs: [tag, tests, packages]
+    needs: [tag, tests, files]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release

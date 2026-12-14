@@ -215,12 +215,14 @@ def missing(directory):
 
 
 def published(directory):
-    for _ in range(30):
+    """Waits for the registries, at most an hour, because the npm package needs an approval."""
+    end = time.monotonic() + 3600
+    while time.monotonic() < end:
         crates, packages = missing(directory)
         if not crates and not packages:
             print(f"the registries have version {version()} with the hashes of this release")
             return
-        time.sleep(10)
+        time.sleep(30)
     raise SystemExit(f"not published: {' '.join(crates + packages)}")
 
 

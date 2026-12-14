@@ -52,7 +52,7 @@ python check_vectors.py
 
 ## Releases
 
-A version tag starts the workflow `release`. It runs all tests, builds the WebAssembly module twice, compares the results and waits for an approval before it publishes, as set in [decision 0047](https://github.com/Quansium/docs/blob/main/decisions/0047-release-publication.md). Changes of each version are in [CHANGELOG.md](CHANGELOG.md).
+A version tag starts the workflow `release`. It runs all tests, builds the WebAssembly module twice, compares the results and waits for an approval before it publishes. The npm package needs a second approval on npm. The process is set in [decision 0047](https://github.com/Quansium/docs/blob/main/decisions/0047-release-publication.md). Changes of each version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Disclaimer
 

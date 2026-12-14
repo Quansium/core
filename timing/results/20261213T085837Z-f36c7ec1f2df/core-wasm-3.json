@@ -1,0 +1,80 @@
+[
+  {
+    "name": "account key derivation",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 2.42,
+    "t": 2.42,
+    "mean_difference_ns": 0.273,
+    "median_ns": [
+      4388,
+      4388
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "account key derivation",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.16,
+    "t": -1.16,
+    "mean_difference_ns": -0.171,
+    "median_ns": [
+      4388,
+      4388
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.03,
+    "t": -1.03,
+    "mean_difference_ns": -0.777,
+    "median_ns": [
+      792,
+      792
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.99,
+    "t": -0.99,
+    "mean_difference_ns": -0.702,
+    "median_ns": [
+      801,
+      801
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "AES-256-GCM tag check",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 7.93,
+    "t": 7.93,
+    "mean_difference_ns": 0.157,
+    "median_ns": [
+      2244,
+      2244
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "AES-256-GCM tag check",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.9,
+    "t": -0.9,
+    "mean_difference_ns": -0.652,
+    "median_ns": [
+      2244,
+      2244
+    ],
+    "over_threshold": false
+  }
+]

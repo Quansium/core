@@ -2,7 +2,120 @@
 
 Results of the tests described in [`timing/README.md`](../README.md), from December 2026. All runs took place on an AMD Ryzen 5 5500 booted into Linux, with one isolated core at a fixed 3.6 GHz. One clock cycle is about 0.28 ns. Each directory has the start of the run in UTC and the commit in its name, and contains the files that `run.sh` wrote. The logs are left out, because they contain only the output of the build and the paths of the machine.
 
-A value is the largest absolute t of a test. The threshold is 4.5. Where a sign is given, a positive value means that the first class, the fixed input in most tests, is slower. The first run did not record signs and differences.
+A value is Welch's t of a test at the cropping where it is largest. The threshold is 4.5. A positive value means that the first class, the fixed input in most tests, is slower. The first run did not record signs and differences.
+
+## Result
+
+The last three runs, at commit `b0b4554`, decide about the first release of Core. They use the corrected tests, see [below](#error-in-the-tests-before-b0b4554).
+
+| Operation | Native, 3 repetitions | WebAssembly in Node.js, 2 or 7 repetitions |
+| --- | --- | --- |
+| Account key derivation | -8.9, -5.1, +3.3 | -2.1, -2.2, -2.5, +4.1, -3.5, +1.4, -2.5 |
+| P-256 private key reduction | +1.0, +0.5, +0.9 | +2.5, +2.4, +1.4, +3.2, -4.1, +1.0, -2.5 |
+| P-256 public key | +1.9, +0.9, -1.3 | +1.5, +0.7 |
+| ECDSA P-256 signing | -1.9, +0.9, -1.1 | +1.9, -0.9 |
+| SLH-DSA key generation | +0.9, -0.3, -2.2 | -1.4, +1.2 |
+| AES-256-GCM tag check | -2.8, +0.9, +1.2 | +0.8, -1.3, -1.7, +1.8, -0.9, +4.0, +1.8 |
+| Word lookup | -2.1, -1.5, +1.1 | -2.4, -0.9 |
+| Word output | +1.4, +0.5, -0.8 | +2.2, +0.7 |
+| Phrase checksum | -2.0, +1.8, +2.3 | -1.7, -1.3 |
+
+* In WebAssembly no operation was above the threshold.
+* Natively the account key derivation was above it in two of three repetitions. [Decision 0077](https://github.com/Quansium/docs/blob/main/decisions/0077-timing-values-without-a-cause-in-the-code.md) covers this value, as shown in the next section.
+* The controls of these runs stayed below 3.7.
+
+## Account key derivation, native
+
+The differences of the means were 0.09, 0.07 and 0.03 ns of 2,264 ns, at most a third of a clock cycle. Every repetition uses the same inputs in the same order, but the sign changed. The conditions of decision 0077:
+
+| Condition | Check |
+| --- | --- |
+| No branches and memory accesses that depend on secrets | Checked on the disassembly of the release build of the tests at `f36c7ec` for x86-64, with symbols kept. The code of Core is the same at `b0b4554`. In the remainder of `crypto-bigint`, in HKDF and in SHA-512 every conditional jump and every index of a memory access depends on loop counters, lengths, the fixed divisor or the features of the processor. |
+| Each part alone below the threshold | HKDF alone gave +1.0, -3.4, +1.7 and the reduction +1.0, +0.5, +0.9 in the same run. |
+| Difference below one clock cycle | At most 0.09 ns, with a fixed or a random input. The medians of both classes were equal. |
+
+The cause is not known. A chain of multiplications without branches stayed below the threshold natively in this run, so the runs do not show that the processor alone makes such a difference.
+
+## Diagnostic tests above the threshold
+
+Diagnostic tests measure parts of an operation or inputs chosen to make a difference larger. These were above 4.5 at least once in the last three runs:
+
+| Test | Native | WebAssembly | Largest difference, native and WebAssembly |
+| --- | --- | --- | --- |
+| P-256 private key reduction, two fixed inputs | -0.8, +2.3, +3.2 | -3.4, -4.1, +4.0, -3.0, -5.5, -6.2, -3.6 | 0.03 and 0.31 ns |
+| P-256 public key step affine coordinates and encoding, fixed or random input | -8.1, -6.7, -1.7 | +2.3, +4.9 | 0.42 and 0.85 ns |
+| P-256 public key step scalar multiplication, fixed or random input | -2.4, -2.9, -4.3 | -5.4, -2.4, -9.0, -9.6, -8.7, -9.8, +1.4 | 6.15 and 206.39 ns |
+| Multiplication chain | -0.9, +0.9, +1.3 | +10.2, +22.9, +18.9, +17.3, +5.6, +18.4, +6.0 | 0.01 and 0.60 ns |
+| Multiplication chain, zero or random input | +0.3, +1.6, -1.1 | +24.0, -7.0, +3.0, -2.2, +19.5, -7.8, +10.5 | 0.01 and 15.33 ns |
+
+* The scalar multiplication is a single multiplication without a mask, as Core used it before. It is the reason for the masks described in the next section.
+* The reduction with two fixed inputs repeated in WebAssembly with a difference of about one clock cycle at most. The reduction with a fixed or a random input, which is the test of the operation, stayed below the threshold in all repetitions. In the WebAssembly module, every conditional branch and every selection in the remainder of `crypto-bigint` depends on loop counters, lengths or the fixed divisor. The machine code comes from the engine and was not checked.
+* The conversion to affine coordinates gives the public key. In Core its input is the sum of two masked multiplications, and the public key as a whole stayed below the threshold.
+* The multiplication chain has no branches and no memory accesses that depend on its input, and is not part of Core. In WebAssembly in V8 it repeated values above the threshold too, so in V8 such values also appear for code without a dependence on data. The cause is not known.
+
+## P-256 in WebAssembly
+
+The time of the multiplication of the base point depends on its scalar, so the code was changed, as set in [decision 0078](https://github.com/Quansium/docs/blob/main/decisions/0078-mask-p256-multiplications.md). All values in this table except those at `b0b4554` come from the tests before their correction.
+
+| Test | Commit | Values of t in each repetition |
+| --- | --- | --- |
+| Public key, fixed or random private key | `17338ed` | 5.1, 8.3, without signs |
+| | `e86b7e7` | -15.7, -8.2, -15.1, +5.3, -6.3 |
+| | `a6c717c` | -5.7, -12.6, -27.8 |
+| | `37f5724` | -8.2, +8.8, -2.2 |
+| Public key, two fixed private keys | `37f5724` | -20.0, -4.2, -6.7 |
+| Two fixed private keys, default compilers of V8 | `3af11d1` | +14.4, -12.7, -1.4 |
+| Two fixed private keys, only Liftoff | `3af11d1` | +0.6, +1.1, -0.8 |
+| Two fixed private keys, only TurboFan | `3af11d1` | +1.4, -0.9, +2.8 |
+| Two fixed private keys, without inlining | `1735fd2` | -6.0, -3.3, -8.5 |
+| Scalar multiplication alone | `37f5724` | -3.3, -5.2, -8.8 |
+| | `cbe2798` | -5.5, +6.3, -4.9 |
+| | `f36c7ec` | -4.0, +3.0, +6.0, then -10.3, -7.3 |
+| | `b0b4554` | -5.4, -2.4, -9.0, -9.6, -8.7, -9.8, +1.4 |
+
+* With the corrected tests the differences of the means of the scalar multiplication were up to 0.21 microseconds of about 0.58 milliseconds, far more than one clock cycle. The correction of the tests does not remove this value.
+* Each of the two compilers of V8 alone gave no value above 3.3. The values appeared when V8 compiled with Liftoff first and replaced the code with that of TurboFan while it ran. Inlining is not the cause. The cause inside V8 is not known.
+* Natively the scalar multiplication alone stayed below the threshold in both last native runs, with -1.5, +2.3, +1.0 and -2.4, -2.9, -4.3.
+
+Since `cbe2798` the public key is the sum of two multiplications, one with a new random mask and one with the private key minus the mask. Since `f36c7ec` ECDSA signing multiplies only the nonce with the base point, and masks it in the same way. The time of each multiplication still depends on its scalar, but that scalar is random.
+
+| Test | Before | With the mask, `f36c7ec` | With the mask, `b0b4554` |
+| --- | --- | --- | --- |
+| Public key, fixed or random private key | Up to 27.8 | +1.7, +1.3, +0.8, then +1.4, -0.7 | +1.5, +0.7 |
+| Public key, another fixed private key | +1.7, +10.9, +5.0 | +1.0, +1.5, +0.9, then +1.1, +1.5 | -1.8, -1.2 |
+| Public key, two fixed private keys | Up to 20.0 | +2.0, -1.4, -0.9, then +2.0, +1.3 | -0.5, +2.7 |
+| ECDSA signing | 2.8, 6.0, and at `cbe2798` +4.2, +3.0, -6.0 | +1.2, +0.9, +1.6, then -0.6, -1.0 | +1.9, -0.9 |
+
+## Error in the tests before `b0b4554`
+
+Until commit `b0b4554` most tests chose the input of a measurement with a branch on the class, directly before the clock started. Each class then ran different code before the measurement. The controls did not show it, because both of their classes took the same branch. Since then every test prepares the inputs of both classes and selects one of them with a mask.
+
+| Test | Before, `f36c7ec` | After, `b0b4554` |
+| --- | --- | --- |
+| Measurement only, native | +8.5, +7.8, +7.4 | -2.0, -0.3, -1.5 |
+| P-256 private key reduction, native | +15.3, +9.4, +5.4 | +1.0, +0.5, +0.9 |
+| HKDF-SHA-512 of an account key, native | -23.9, -26.2, -32.2 | +1.0, -3.4, +1.7 |
+| P-256 private key reduction, zero or random input, native | +60.3, +108.7, +49.5 | +1.6, -0.8, +1.0 |
+| AES-256-GCM tag check, WebAssembly | +19.9, -17.3, +3.5, +7.5, +7.9, -2.4, +16.1 | +0.8, -1.3, -1.7, +1.8, -0.9, +4.0, +1.8 |
+| P-256 private key reduction, zero or random input, WebAssembly | -43.1, -61.5 | -2.2, +0.3, +3.5, -1.0, +2.2, -1.9, -2.4 |
+
+* Values of the earlier runs for the reduction, for HKDF, for the account key derivation and for the AES-256-GCM tag check cannot be attributed to the code of Core. They are kept here as raw results only.
+* The phrase checksum gave 73.0 and 91.7 in the first run for a related reason: the random class did more work before each measurement than the fixed class. This was corrected before the second run.
+
+## Evaluation
+
+The timing tests of the [evaluation](../../evaluation/README.md#timing-tests) ran twice in the first run, each time natively, natively with the portable libcrux implementation and in WebAssembly. They do not record signs and differences, and they still choose the input by its class directly before the measurement. Their values therefore do not tell whether a library depends on secrets:
+
+* `ml-kem` gave 7.1 and 0.6 natively for a fixed or a random secret vector, 4.6 and 0.9 in the portable build, which uses the same code of `ml-kem`, and 4.1 and 4.0 in WebAssembly. For two fixed secret vectors it gave 2.0, 0.8, 1.4 and 11.3 in the four native repetitions.
+* `fips203`, the backend chosen for ML-KEM-768 until the selection in phase 5, gave 10.7 and 21.8, and `libcrux-ml-kem` gave 7.8 and 21.0 natively for a fixed or a random secret vector. For two fixed secret vectors both were above 4.5 in all four native repetitions, up to 47.6.
+* The decryption with `aes-gcm` and a wrong first or last byte of the tag gave 29.0 and 0.5, and 12.9 and 2.7 in the portable build.
+* Two valid pools of ciphertexts, a control, gave values up to 5.1.
+
+ML-KEM is not part of the first release of Core. Its backend is selected again at the start of phase 5. Before that, these tests have to be corrected in the same way and repeated.
+
+## Runs
+
+The runs up to `f36c7ec` used the tests before their correction.
 
 | Run | Tests | Repetitions |
 | --- | --- | --- |
@@ -16,77 +129,12 @@ A value is the largest absolute t of a test. The threshold is 4.5. Where a sign 
 | [`20261211T111154Z`](20261211T111154Z-1735fd25c844) | V8 without inlining | 3 |
 | [`20261211T124819Z`](20261211T124819Z-cbe279829745) | Masked P-256 public key, WebAssembly | 3 |
 | [`20261211T223935Z`](20261211T223935Z-f36c7ec1f2df) | Masked P-256 public key and ECDSA signing, WebAssembly | 3 |
-
-No control of Core was above 3.7 in any of these runs.
-
-## P-256 in WebAssembly
-
-The time of the multiplication of the base point depended on its scalar, so the code was changed.
-
-| Test | Commit | Values of t in each repetition |
-| --- | --- | --- |
-| Public key, fixed or random private key | `17338ed` | 5.1, 8.3, without signs |
-| | `e86b7e7` | -15.7, -8.2, -15.1, +5.3, -6.3 |
-| | `a6c717c` | -5.7, -12.6, -27.8 |
-| | `37f5724` | -8.2, +8.8, -2.2 |
-| Public key, two fixed private keys | `37f5724` | -20.0, -4.2, -6.7 |
-| Scalar multiplication alone | `37f5724` | -3.3, -5.2, -8.8 |
-| Two fixed private keys, default compilers of V8 | `3af11d1` | +14.4, -12.7, -1.4 |
-| Two fixed private keys, only Liftoff | `3af11d1` | +0.6, +1.1, -0.8 |
-| Two fixed private keys, only TurboFan | `3af11d1` | +1.4, -0.9, +2.8 |
-| Two fixed private keys, without inlining | `1735fd2` | -6.0, -3.3, -8.5 |
-
-* The differences of the means were up to 0.4 microseconds of about 0.6 milliseconds, far more than one clock cycle. The sign changed between repetitions.
-* Natively the public key gave 7.5 and 1.2 in the first run, and 0.9, 1.2 and 2.6 in the second.
-* Each of the two compilers of V8 alone gave no value above 3.3. The values appear only when V8 compiles with Liftoff first and replaces the code with that of TurboFan while it runs. Inlining is not the cause. The cause inside V8 is not known.
-
-Since `cbe2798` the public key is the sum of two multiplications, one with a new random mask and one with the private key minus the mask. Since `f36c7ec` ECDSA signing multiplies only the nonce with the base point, and masks it in the same way. The time of each multiplication still depends on its scalar, but that scalar is random.
-
-| Test | Before | With the mask, `cbe2798` | With the mask, `f36c7ec` |
-| --- | --- | --- | --- |
-| Public key, fixed or random private key | Up to 27.8 | -1.6, -1.0, +1.6 | +1.7, +1.3, +0.8 |
-| Public key, another fixed private key | +1.7, +10.9, +5.0 | -1.1, -1.3, +2.2 | +1.0, +1.5, +0.9 |
-| Public key, two fixed private keys | Up to 20.0 | -0.9, -0.8, +0.7 | +2.0, -1.4, -0.9 |
-| ECDSA signing | 2.8, 6.0, and at `cbe2798` +4.2, +3.0, -6.0 | Not masked yet | +1.2, +0.9, +1.6 |
-| Scalar multiplication alone, never masked | | -5.5, +6.3, -4.9 | -4.0, +3.0, +6.0 |
-
-## P-256 private key reduction, native
-
-The reduction gave 83.6 and 53.4 in the first run and 8.6, 8.8 and 10.2 in the second. The account key derivation, which contains it, gave 16.8 and 21.0, then 19.1, 16.8 and 2.7. Both meet the conditions of [decision 0077](https://github.com/Quansium/docs/blob/main/decisions/0077-timing-values-without-a-cause-in-the-code.md):
-
-| Condition | Check |
-| --- | --- |
-| No branches and memory accesses that depend on secrets | Checked on the disassembly of the release build of the tests at `f36c7ec` for x86-64, with symbols kept. In the remainder of `crypto-bigint`, in HKDF and in SHA-512 every conditional jump and every index of a memory access depends on loop counters, lengths, the fixed divisor or the features of the processor. |
-| Each step alone below the threshold | With zero or random inputs, the conversion to an integer stayed below 1.8, the remainder below 2.5, the addition and encoding below 1.7 and the erasure below 1.9 in five repetitions, while the whole reduction gave values from 21 to 117. HKDF alone gave 3.5, 2.0 and 7.8, with a difference below 0.1 ns. |
-| Difference below one clock cycle | 0.07 to 0.09 ns for the reduction, and 0.03 to 0.22 ns for the account key derivation, with a fixed or a random input. The medians of both classes were equal. |
-| A reference of the same kind | A chain of multiplications without branches was faster with zero operands in all five repetitions, by 0.09 to 0.12 ns, with values from 8.5 to 11.4. |
-
-With zero or random inputs, the sign of the reduction changed between runs and within one run, with differences up to 0.75 ns. An input of zero bytes does not occur in use.
-
-## Values to measure again
-
-These values were above the threshold once or changed their sign, and the code or the test has not been measured since:
-
-| Test | Values of t |
-| --- | --- |
-| ECDSA signing, native, before the mask | -5.2, +1.2, +4.9, with differences up to 10 ns of 0.44 ms |
-| AES-256-GCM tag check, WebAssembly | 4.0, 9.3 |
-| Account key derivation, WebAssembly | 6.1, 2.1 |
-
-## Phrase checksum, native
-
-The first run gave 73.0 and 91.7. The random class did more work before each measurement than the fixed class. With the same work in both classes, the second run gave 4.4, 3.1 and 3.7, and two fixed phrases gave 2.4, 1.9 and 2.1.
-
-## Evaluation
-
-The timing tests of the [evaluation](../../evaluation/README.md#timing-tests) ran twice in the first run, each time natively, natively with the portable libcrux implementation and in WebAssembly. They do not record signs and differences.
-
-* `ml-kem` gave 7.1 and 0.6 natively for a fixed or a random secret vector, 4.6 and 0.9 in the portable build, which uses the same code of `ml-kem`, and 4.1 and 4.0 in WebAssembly. For two fixed secret vectors it gave 2.0, 0.8, 1.4 and 11.3 in the four native repetitions. No value repeated within a build.
-* `fips203`, the backend chosen for ML-KEM-768 until the selection in phase 5, gave 10.7 and 21.8, and `libcrux-ml-kem` gave 7.8 and 21.0 natively for a fixed or a random secret vector. For two fixed secret vectors both were above 4.5 in all four native repetitions, up to 47.6.
-* The decryption with `aes-gcm` and a wrong first or last byte of the tag gave 29.0 and 0.5, and 12.9 and 2.7 in the portable build.
-* Two valid pools of ciphertexts, a control, gave values up to 5.1, so these tests also react to the choice of the fixed inputs.
-
-ML-KEM is not part of the first release of Core. Its backend is selected again at the start of phase 5, and these values have to be examined with diagnostic tests before that.
+| [`20261213T005413Z`](20261213T005413Z-f36c7ec1f2df) | Core, native, with the diagnostic tests | 3 |
+| [`20261213T033031Z`](20261213T033031Z-f36c7ec1f2df) | Core, WebAssembly, with the diagnostic tests | 2 |
+| [`20261213T085837Z`](20261213T085837Z-f36c7ec1f2df) | Selected tests of Core, WebAssembly | 5 |
+| [`20261213T224902Z`](20261213T224902Z-b0b455476802) | Core, native, with the diagnostic tests, corrected tests | 3 |
+| [`20261214T012555Z`](20261214T012555Z-b0b455476802) | Core, WebAssembly, with the diagnostic tests, corrected tests | 2 |
+| [`20261214T065635Z`](20261214T065635Z-b0b455476802) | Selected tests of Core, WebAssembly, corrected tests | 5 |
 
 ## Success criteria
 

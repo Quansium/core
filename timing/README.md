@@ -28,7 +28,7 @@ ML-DSA-65 key generation and signing and Argon2id are not tested this way, becau
 
 ### Diagnostic tests
 
-The first full run gave values above 4.5 in both repetitions for the P-256 private key reduction, the phrase checksum and the account key derivation, which contains the reduction, with their controls below 2.3. The machine code of the reduction has no branches and no memory accesses that depend on the input. The diagnostic tests separate a dependence of the code on its input from effects of the measurement and of the processor:
+The diagnostic tests measure parts of an operation, or inputs chosen to make a difference larger. They look for the cause of a value above the threshold and separate a dependence of the code on its input from effects of the measurement and of the processor:
 
 | Diagnostic test | Classes |
 | --- | --- |

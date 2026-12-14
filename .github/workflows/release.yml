@@ -1,4 +1,5 @@
-# Publishes a release, as set in decision 0047 of the docs repository.
+# Publishes a release, as set in decisions 0047 and 0079 of the docs repository. The steps are
+# in RELEASING.md.
 #
 # A tag such as v0.1.0 starts all jobs. A pull request that changes the release builds the same files and
 # publishes nothing. No token for a registry is stored here: both registries trust this workflow in the

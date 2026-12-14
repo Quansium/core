@@ -45,6 +45,11 @@ unimplemented = "deny"
 dbg_macro = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
+# The documentation names the errors, and each unsafe block its conditions (CORE-205, CORE-106).
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"
+missing_safety_doc = "deny"
+undocumented_unsafe_blocks = "deny"
 
 # Argon2id with the 64 MiB of a vault and SLH-DSA take seconds without optimization, so tests build
 # them optimized.

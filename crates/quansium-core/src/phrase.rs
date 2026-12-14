@@ -45,6 +45,9 @@ pub struct Phrase(Zeroizing<String>);
 
 impl Phrase {
     /// Returns the 25 words of the phrase, separated by single spaces.
+    ///
+    /// Whoever knows a backup phrase controls the accounts, and whoever knows a recovery phrase can start
+    /// their recovery. A copy of the text is not erased by this type.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -455,6 +458,13 @@ mod tests {
                 if kind == Kind::Backup { BACKUP } else { RECOVERY }
             );
         }
+    }
+
+    /// Compiles only if the text of a phrase erases its memory when it is dropped.
+    #[test]
+    fn a_phrase_erases_its_memory_on_drop() {
+        fn erases<T: zeroize::ZeroizeOnDrop>(_: &T) {}
+        erases(&encode(Kind::Backup, &SEQUENCE).0);
     }
 
     #[test]

@@ -84,7 +84,15 @@ impl RecoverySecret {
 #[cfg(test)]
 mod tests {
     use super::{MasterSecret, RecoverySecret};
-    use zeroize::Zeroize;
+    use zeroize::{Zeroize, ZeroizeOnDrop};
+
+    /// Compiles only if the secrets erase their memory when they are dropped.
+    #[test]
+    fn secret_types_erase_their_memory_on_drop() {
+        fn erases<T: ZeroizeOnDrop>() {}
+        erases::<MasterSecret>();
+        erases::<RecoverySecret>();
+    }
 
     #[test]
     fn zeroize_erases_the_bytes() {

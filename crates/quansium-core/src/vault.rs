@@ -69,6 +69,9 @@ impl MasterSecret {
     /// caller normalizes it. Every call draws a new salt and a new nonce from the random source of the
     /// operating system or browser and derives the key again.
     ///
+    /// Core does not check the strength of the password. Whoever gets the vault can try passwords without
+    /// a limit, so the caller requires a strong one.
+    ///
     /// # Errors
     ///
     /// [`Error::RandomSource`] if the random source fails, and [`Error::OutOfMemory`] if the 64 MiB of

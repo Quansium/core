@@ -83,7 +83,8 @@ impl<'a> SignatureField<'a> {
     /// Verifies the signature as an account does in steps 4 to 7 of the specification, with the ML-DSA-65
     /// public key from the caller in place of `K`. Step 3 is reading the field with `TryFrom`.
     ///
-    /// * `commitment` is the key commitment stored in the account.
+    /// * `commitment` is the key commitment stored in the account. It must be read from the account, because
+    ///   a commitment from the same source as the signature proves nothing.
     /// * `public_key` is the ML-DSA-65 public key of the account key. Its expanded key must equal `K`.
     /// * `context` names the purpose, the chain and the account.
     /// * `message_sha512` is `SHA-512(M)`: [`UserOperation::sha512`](crate::UserOperation::sha512) for a

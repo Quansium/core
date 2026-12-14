@@ -50,6 +50,10 @@ python -m pip install --require-hashes --only-binary :all: --no-deps -r requirem
 python check_vectors.py
 ```
 
+## Releases
+
+A version tag starts the workflow `release`. It runs all tests, builds the WebAssembly module twice, compares the results and waits for an approval before it publishes. The npm package needs a second approval on npm. The process is set in [decision 0047](https://github.com/Quansium/docs/blob/main/decisions/0047-release-publication.md). Changes of each version are in [CHANGELOG.md](CHANGELOG.md).
+
 ## Disclaimer
 
 Quansium is an independent project. It is not affiliated with, endorsed by or sponsored by Kinetiq or the Elysium network. The code in this repository has not been audited and must not be used to protect assets.

@@ -215,6 +215,59 @@ jobs:
       - name: Test in Chromium, Firefox and WebKit
         run: npm run test:browsers
 
+  # The packages of a release: the same module from two builds in different directories (GEN-004), the
+  # contents of the packages, one version for all of them, and the licenses.
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install toolchain
+        run: rustup toolchain install
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Compare the copies of the license
+        run: |
+          for directory in crates/quansium-verify crates/quansium-core typescript; do
+            cmp LICENSE "$directory/LICENSE"
+          done
+      - name: Compare the versions of the packages
+        run: |
+          crates=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '[.packages[].version] | unique | join(" ")')
+          package=$(jq -r .version typescript/package.json)
+          echo "crates: $crates, npm package: $package"
+          test "$crates" = "$package"
+      - name: Check the notices of the npm package
+        run: python3 typescript/scripts/notices.py --check
+      - name: Build the module
+        run: sh typescript/scripts/build-module.sh
+      # Another directory, another home of cargo and another number of jobs. The sources of the standard
+      # library, which many developers install, must not change the module either.
+      - name: Build the module again in another directory
+        run: |
+          second="$RUNNER_TEMP/second build"
+          git clone --quiet . "$second"
+          rustup component add rust-src
+          CARGO_HOME="$RUNNER_TEMP/second home" CARGO_BUILD_JOBS=2 sh "$second/typescript/scripts/build-module.sh"
+          cmp target/wasm32-unknown-unknown/release/quansium_wasm.wasm \
+            "$second/target/wasm32-unknown-unknown/release/quansium_wasm.wasm"
+      - name: Package the crates and build them from their packages
+        run: cargo package --locked -p quansium-verify -p quansium-core
+      - name: Package the npm package
+        working-directory: typescript
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/build.mjs ../target/wasm32-unknown-unknown/release/quansium_wasm.wasm
+          npm pack --pack-destination "$RUNNER_TEMP"
+          tar -tzf "$RUNNER_TEMP"/quansium-core-*.tgz | sort > "$RUNNER_TEMP/files"
+          cat "$RUNNER_TEMP/files"
+          for file in LICENSE README.md THIRD-PARTY-NOTICES.txt dist/core.wasm dist/index.d.ts dist/index.js; do
+            grep -qx "package/$file" "$RUNNER_TEMP/files"
+          done
+
   timing:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

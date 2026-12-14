@@ -1,8 +1,17 @@
 {
   "name": "@quansium/core",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Quansium Core compiled to WebAssembly, with a TypeScript wrapper",
+  "keywords": [
+    "post-quantum",
+    "ml-dsa",
+    "slh-dsa",
+    "signature",
+    "webassembly",
+    "elysium"
+  ],
+  "homepage": "https://quansium.xyz",
+  "bugs": "https://github.com/Quansium/core/issues",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -18,8 +27,12 @@
     "./core.wasm": "./dist/core.wasm"
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD-PARTY-NOTICES.txt"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "sideEffects": false,
   "engines": {
     "node": ">=22"

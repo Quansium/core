@@ -4,16 +4,21 @@
 //! composite and SLH-DSA signatures. It holds no secret types and uses no randomness, so a program
 //! that only verifies does not contain the signing interfaces of `quansium-core`.
 //!
-//! The crate is in development. It provides the chains, the context of account signatures, the encoding
-//! of user operations, the public keys, the expanded ML-DSA-65 key, the key commitment, the events, the
-//! address of an account, the verification of the signature field of an account and the recovery
-//! request so far.
+//! The crate is experimental and not audited. It provides the chains, the context of account signatures,
+//! the encoding of user operations, the public keys, the expanded ML-DSA-65 key, the key commitment, the
+//! events, the address of an account, the verification of the signature field of an account and the
+//! recovery request.
 
 #![no_std]
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 extern crate alloc;
+
+/// Compiles the example of the README as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
 
 #[cfg(feature = "std")]
 extern crate std;

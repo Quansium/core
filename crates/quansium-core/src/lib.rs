@@ -3,15 +3,20 @@
 //! This crate handles the master secret, the recovery secret and the private keys of an account. It
 //! builds on `quansium-verify` for the formats of the specifications and for verification.
 //!
-//! The crate is in development. It provides the secret types, the derivation of the public keys of
-//! account keys and of the recovery key, the backup phrase and the recovery phrase, the vault, the
-//! sessions, and the signing of user operations, messages and recovery requests.
+//! The crate is experimental and not audited. It provides the secret types, the derivation of the public
+//! keys of account keys and of the recovery key, the backup phrase and the recovery phrase, the vault,
+//! the sessions, and the signing of user operations, messages and recovery requests.
 
 #![no_std]
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 extern crate alloc;
+
+/// Compiles the example of the README as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
 
 #[cfg(any(test, feature = "std"))]
 extern crate std;

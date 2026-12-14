@@ -468,7 +468,7 @@ dependencies = [
 
 [[package]]
 name = "quansium-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "quansium-verify"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "fips204",
  "fips205",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "quansium-wasm"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "getrandom",
  "quansium-core",

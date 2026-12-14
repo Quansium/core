@@ -2,7 +2,7 @@
 //
 // Usage: node scripts/build.mjs [path of a module built before]
 //
-// Without a path, the module is built with cargo from the repository root.
+// Without a path, the module is built with build-module.sh, which needs cargo and a POSIX shell.
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -15,11 +15,7 @@ const dist = join(here, 'dist');
 
 let module = process.argv[2];
 if (!module) {
-  execFileSync(
-    'cargo',
-    ['build', '--locked', '--release', '-p', 'quansium-wasm', '--target', 'wasm32-unknown-unknown'],
-    { cwd: root, stdio: 'inherit' },
-  );
+  execFileSync('sh', [join(here, 'scripts', 'build-module.sh')], { cwd: root, stdio: 'inherit' });
   const target = process.env.CARGO_TARGET_DIR ?? join(root, 'target');
   module = join(target, 'wasm32-unknown-unknown', 'release', 'quansium_wasm.wasm');
 }

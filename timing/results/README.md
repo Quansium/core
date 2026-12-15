@@ -138,7 +138,7 @@ The runs up to `f36c7ec` used the tests before their correction.
 
 ## Success criteria
 
-[`criteria-windows.json`](criteria-windows.json) holds the measurement of the [success criteria](https://github.com/Quansium/docs/blob/main/requirements/core.md) of Core in browsers with `typescript/bench/criteria.mjs`, at commit `ba1d3f1`, after the security review, on the same computer under Windows, with 1,000 samples. The first measurement at commit `f36c7ec` gave values within 1.5 ms of these for each percentile and 1 kB less with gzip.
+[`criteria-windows.json`](criteria-windows.json) holds the measurement of the [success criteria](https://github.com/Quansium/docs/blob/main/requirements/core.md) of Core in browsers with `typescript/bench/criteria.mjs`, at commit `ba1d3f1`, after the security review, on the same computer under Windows, with 1,000 samples. The first measurement at commit `f36c7ec` gave 2.5 ms less for the 95th percentile of signing in Chromium, while the median changed by 0.2 ms. The other values changed by less than 1.5 ms, and the module grew by less than 1 kB with gzip.
 
 | Criterion | Limit | Chromium | Firefox | WebKit |
 | --- | --- | --- | --- | --- |

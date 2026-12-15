@@ -6,6 +6,10 @@
 //! The crate is experimental and not audited. It provides the secret types, the derivation of the public
 //! keys of account keys and of the recovery key, the backup phrase and the recovery phrase, the vault,
 //! the sessions, and the signing of user operations, messages and recovery requests.
+//!
+//! Secret types and the backends erase their memory when they are dropped. Copies that the compiler made on
+//! the stack, for example when a secret is returned, can remain in native programs. The WebAssembly module
+//! of the TypeScript package erases the stack after every operation with a secret.
 
 #![no_std]
 #![forbid(unsafe_code)]

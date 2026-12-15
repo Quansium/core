@@ -297,6 +297,11 @@ export const tests = [
       () => core.signOperation(1, KEY, 'operation', ENTRY_POINT, { ...OPERATION, nonce: new Uint8Array(31) }),
       1001,
     );
+    // Values that JavaScript would convert to other bytes.
+    for (const callData of ['0xb61d27f6', [0xb6, 0x1d], new Uint16Array([0xb61d]), new ArrayBuffer(4), undefined]) {
+      throwsCode(() => core.signOperation(1, KEY, 'operation', ENTRY_POINT, { ...OPERATION, callData }), 3001);
+    }
+    throwsCode(() => core.openVault('vault', 'password'), 3001);
     throwsCode(() => core.fieldCommitment(new Uint8Array()), 1001);
     throwsCode(() => core.restoreSession('one two'), 2004);
   }],

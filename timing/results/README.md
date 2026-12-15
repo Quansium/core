@@ -138,10 +138,12 @@ The runs up to `f36c7ec` used the tests before their correction.
 
 ## Success criteria
 
-[`criteria-windows.json`](criteria-windows.json) holds the measurement of the [success criteria](https://github.com/Quansium/docs/blob/main/requirements/core.md) of Core in browsers with `typescript/bench/criteria.mjs`, at commit `f36c7ec` on the same computer under Windows, with 1,000 samples.
+[`criteria-windows.json`](criteria-windows.json) holds the measurement of the [success criteria](https://github.com/Quansium/docs/blob/main/requirements/core.md) of Core in browsers with `typescript/bench/criteria.mjs`, at commit `ba1d3f1`, after the security review, on the same computer under Windows, with 1,000 samples. The first measurement at commit `f36c7ec` gave values within 1.5 ms of these for each percentile and 1 kB less with gzip.
 
 | Criterion | Limit | Chromium | Firefox | WebKit |
 | --- | --- | --- | --- | --- |
-| Hybrid signing of a user operation, 95th percentile | 25 ms | 6.3 ms | 10.0 ms | 7.5 ms |
-| Hybrid verification of a user operation, 95th percentile | 5 ms | 1.7 ms | 1.4 ms | 1.6 ms |
+| Hybrid signing of a user operation, 95th percentile | 25 ms | 8.8 ms | 9.7 ms | 8.9 ms |
+| Hybrid verification of a user operation, 95th percentile | 5 ms | 1.4 ms | 1.7 ms | 2.0 ms |
 | Size of the module with gzip | 250 kB | 170 kB | 170 kB | 170 kB |
+
+The line coverage of project code was 98.8 percent in continuous integration at commit `8fc5b8d`, the last commit of the security review, against the target of 95 percent.

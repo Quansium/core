@@ -7,60 +7,60 @@
     "node": "v24.16.0"
   },
   "module": {
-    "bytes": 571479,
-    "gzip_bytes": 169697,
-    "brotli_bytes": 116312
+    "bytes": 574840,
+    "gzip_bytes": 170080,
+    "brotli_bytes": 116860
   },
   "browsers": {
     "chromium": {
       "version": "159.0.8154.6",
       "cross_origin_isolated": true,
-      "create_ms": 42.905,
+      "create_ms": 40.27,
       "signing": {
         "samples": 1000,
-        "p50_ms": 4.71,
-        "p95_ms": 6.295,
-        "max_ms": 13.53
+        "p50_ms": 4.915,
+        "p95_ms": 8.785,
+        "max_ms": 14.665
       },
       "verification": {
         "samples": 1000,
-        "p50_ms": 1.155,
-        "p95_ms": 1.725,
-        "max_ms": 2.29
+        "p50_ms": 1.12,
+        "p95_ms": 1.38,
+        "max_ms": 2.61
       }
     },
     "firefox": {
       "version": "159.0",
       "cross_origin_isolated": true,
-      "create_ms": 42.92,
+      "create_ms": 47.46,
       "signing": {
         "samples": 1000,
-        "p50_ms": 5.92,
-        "p95_ms": 9.96,
-        "max_ms": 39.94
+        "p50_ms": 5.86,
+        "p95_ms": 9.68,
+        "max_ms": 14.82
       },
       "verification": {
         "samples": 1000,
         "p50_ms": 1.3,
-        "p95_ms": 1.4,
-        "max_ms": 1.82
+        "p95_ms": 1.68,
+        "max_ms": 2.54
       }
     },
     "webkit": {
       "version": "27.2",
       "cross_origin_isolated": true,
-      "create_ms": 45.4,
+      "create_ms": 38,
       "signing": {
         "samples": 1000,
-        "p50_ms": 6.08,
-        "p95_ms": 7.46,
-        "max_ms": 10.32
+        "p50_ms": 6.22,
+        "p95_ms": 8.86,
+        "max_ms": 11.1
       },
       "verification": {
         "samples": 1000,
-        "p50_ms": 1.44,
-        "p95_ms": 1.6,
-        "max_ms": 2.24
+        "p50_ms": 1.74,
+        "p95_ms": 1.98,
+        "max_ms": 2.16
       }
     }
   }

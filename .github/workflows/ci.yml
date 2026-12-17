@@ -137,6 +137,9 @@ jobs:
       - name: Check the list of requirements and their evidence
         working-directory: .
         run: python -E -s -B requirements/check.py
+      - name: Summarize every run of the timing tests
+        working-directory: .
+        run: for run in timing/results/2*/; do python -E -s -B timing/summary.py "$run" > /dev/null; done
 
   # Each fuzz target runs for 30 seconds, as set in the design of Core. The workflow fuzz runs them longer
   # every week.

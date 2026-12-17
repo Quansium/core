@@ -7,6 +7,7 @@ Tools for the statistical timing tests of Core and the repeat of the timing test
 | [`setup.sh`](setup.sh) | One-time preparation of the machine |
 | [`run.sh`](run.sh) | One run of every timing test, with the results on a USB drive |
 | [`wasi.mjs`](wasi.mjs) | Runner of test programs built for `wasm32-wasip1` in Node.js |
+| [`summary.py`](summary.py) | Summary of the tests of Core in one or more result directories |
 
 ## Tests
 
@@ -114,9 +115,12 @@ Each run writes a new directory on the drive:
 | `evaluation-native-N.json` | Tests of the evaluation, native |
 | `evaluation-native-portable-N.json` | The same with the portable libcrux implementation |
 | `evaluation-wasm-N.json` | `evaluation/wasm/bench.mjs` in Node.js |
+| `summary.md` | Summary of the tests of Core in this run, written by `summary.py` at the end |
 | `*.log`, `log.txt` | Output of each step and the times of the steps |
 
 Each result of Core has the name of the test, whether it is a control, the number of samples, the largest absolute t, the same t with its sign, the difference of the means of both classes in nanoseconds at the cropping of that t, the medians of both classes in nanoseconds and whether t is above 4.5. A positive t and difference mean that the first class, the fixed input in most tests, is slower.
+
+`python3 timing/summary.py` and one or more result directories prints the tests of Core of all repetitions as Markdown tables, grouped natively and in WebAssembly. For each operation it shows the value of t in each repetition and what [decision 0077](https://github.com/Quansium/docs/blob/main/decisions/0077-timing-values-without-a-cause-in-the-code.md) says about it: a value above the threshold once does not repeat, a repeated value in WebAssembly blocks the release, and a repeated value natively needs the check of the three conditions of the decision, with the largest difference in nanoseconds and in clock cycles. Controls and diagnostic tests appear when a value is above the threshold. `run.sh` writes this summary into `summary.md` of each run and into the log. The summary does not replace the analysis in [`results`](results/README.md), because the conditions of decision 0077 need the disassembly. CI runs it on every directory in `results`.
 
 ## Single tests
 

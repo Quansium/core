@@ -304,3 +304,7 @@ for ((r = 1; r <= repetitions; r++)); do
     > "$dir/evaluation-wasm-$r.log" 2>&1
 done
 note "Done: $dir"
+
+# The summary is only for reading: a failure here does not change the results that were written.
+as_user "$repo" python3 -E -s -B "$repo/timing/summary.py" "$dir" > "$dir/summary.md" 2>> "$log" \
+  && tee -a "$log" < "$dir/summary.md" || echo "No summary, see $log" >&2

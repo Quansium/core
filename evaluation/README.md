@@ -125,7 +125,7 @@ Browsers round `performance.now()`. The page is served with the headers for cros
 | Module | Bytes | Bytes with gzip |
 | --- | --- | --- |
 | `ml-dsa` | 118,102 | 29,986 |
-| `fips204` | 229,319 | 44,291 |
+| `fips204` | 231,058 | 44,178 |
 | `libcrux-ml-dsa` | 284,653 | 74,976 |
 | `ml-kem` | 51,413 | 17,891 |
 | `fips203` | 79,715 | 25,497 |

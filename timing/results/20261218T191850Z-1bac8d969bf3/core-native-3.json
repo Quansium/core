@@ -1,0 +1,704 @@
+[
+  {
+    "name": "account key derivation",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 4.25,
+    "t": -4.25,
+    "mean_difference_ns": -0.037,
+    "median_ns": [
+      2254,
+      2254
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "account key derivation",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 2.26,
+    "t": -2.26,
+    "mean_difference_ns": -0.025,
+    "median_ns": [
+      2254,
+      2254
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.72,
+    "t": 1.72,
+    "mean_difference_ns": 0.017,
+    "median_ns": [
+      321,
+      321
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.47,
+    "t": 0.47,
+    "mean_difference_ns": 0.004,
+    "median_ns": [
+      321,
+      321
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key",
+    "control": false,
+    "samples": 250000,
+    "max_t": 1.05,
+    "t": 1.05,
+    "mean_difference_ns": 4.316,
+    "median_ns": [
+      427322,
+      427322
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key",
+    "control": true,
+    "samples": 250000,
+    "max_t": 0.58,
+    "t": -0.58,
+    "mean_difference_ns": -1.088,
+    "median_ns": [
+      426740,
+      426740
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "ECDSA P-256 signing",
+    "control": false,
+    "samples": 500000,
+    "max_t": 1.42,
+    "t": -1.42,
+    "mean_difference_ns": -3.977,
+    "median_ns": [
+      436088,
+      436088
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "ECDSA P-256 signing",
+    "control": true,
+    "samples": 500000,
+    "max_t": 2.06,
+    "t": 2.06,
+    "mean_difference_ns": 4.816,
+    "median_ns": [
+      436138,
+      436128
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "SLH-DSA key generation",
+    "control": false,
+    "samples": 5000,
+    "max_t": 1.09,
+    "t": 1.09,
+    "mean_difference_ns": 3258.199,
+    "median_ns": [
+      52466055,
+      52466086
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "SLH-DSA key generation",
+    "control": true,
+    "samples": 5000,
+    "max_t": 0.51,
+    "t": 0.51,
+    "mean_difference_ns": 1809.215,
+    "median_ns": [
+      52465965,
+      52466316
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "AES-256-GCM tag check",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.65,
+    "t": -0.65,
+    "mean_difference_ns": -0.007,
+    "median_ns": [
+      250,
+      250
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "AES-256-GCM tag check",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.25,
+    "t": -1.25,
+    "mean_difference_ns": -0.013,
+    "median_ns": [
+      250,
+      250
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "word lookup",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.49,
+    "t": 0.49,
+    "mean_difference_ns": 0.01,
+    "median_ns": [
+      26430,
+      26430
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "word lookup",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 2.15,
+    "t": 2.15,
+    "mean_difference_ns": 0.045,
+    "median_ns": [
+      26430,
+      26430
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "word output",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.91,
+    "t": 1.91,
+    "mean_difference_ns": 0.046,
+    "median_ns": [
+      6342,
+      6342
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "word output",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.53,
+    "t": 0.53,
+    "mean_difference_ns": 0.028,
+    "median_ns": [
+      6342,
+      6342
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "phrase checksum",
+    "control": false,
+    "samples": 200000,
+    "max_t": 1.3,
+    "t": -1.3,
+    "mean_difference_ns": -0.167,
+    "median_ns": [
+      661441,
+      661441
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "phrase checksum",
+    "control": true,
+    "samples": 200000,
+    "max_t": 1.73,
+    "t": -1.73,
+    "mean_difference_ns": -1.257,
+    "median_ns": [
+      661431,
+      661431
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "measurement only",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.68,
+    "t": -0.68,
+    "mean_difference_ns": -0.006,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "measurement only",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.6,
+    "t": -1.6,
+    "mean_difference_ns": -0.014,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.55,
+    "t": 0.55,
+    "mean_difference_ns": 0.005,
+    "median_ns": [
+      491,
+      491
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.67,
+    "t": 0.67,
+    "mean_difference_ns": 0.006,
+    "median_ns": [
+      491,
+      491
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 28.03,
+    "t": 28.03,
+    "mean_difference_ns": 0.282,
+    "median_ns": [
+      1944,
+      1944
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.19,
+    "t": -1.19,
+    "mean_difference_ns": -0.029,
+    "median_ns": [
+      1944,
+      1944
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction, two fixed inputs",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.22,
+    "t": -1.22,
+    "mean_difference_ns": -0.002,
+    "median_ns": [
+      311,
+      311
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction, two fixed inputs",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.64,
+    "t": 1.64,
+    "mean_difference_ns": 0.018,
+    "median_ns": [
+      311,
+      311
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.92,
+    "t": -1.92,
+    "mean_difference_ns": -0.012,
+    "median_ns": [
+      321,
+      321
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 private key reduction, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.55,
+    "t": 1.55,
+    "mean_difference_ns": 0.01,
+    "median_ns": [
+      321,
+      321
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "phrase checksum, two fixed phrases",
+    "control": false,
+    "samples": 200000,
+    "max_t": 1.34,
+    "t": -1.34,
+    "mean_difference_ns": -0.981,
+    "median_ns": [
+      661451,
+      661451
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "phrase checksum, two fixed phrases",
+    "control": true,
+    "samples": 200000,
+    "max_t": 1.23,
+    "t": 1.23,
+    "mean_difference_ns": 0.149,
+    "median_ns": [
+      661441,
+      661441
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.43,
+    "t": -1.43,
+    "mean_difference_ns": -0.007,
+    "median_ns": [
+      500,
+      500
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "multiplication chain, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.95,
+    "t": 0.95,
+    "mean_difference_ns": 0.005,
+    "median_ns": [
+      500,
+      500
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step bytes to integer, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.58,
+    "t": -1.58,
+    "mean_difference_ns": -0.015,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step bytes to integer, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.57,
+    "t": -0.57,
+    "mean_difference_ns": -0.006,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step remainder, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.47,
+    "t": 0.47,
+    "mean_difference_ns": 0.005,
+    "median_ns": [
+      301,
+      301
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step remainder, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.84,
+    "t": -0.84,
+    "mean_difference_ns": -0.008,
+    "median_ns": [
+      301,
+      301
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step add one and encode, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.82,
+    "t": -1.82,
+    "mean_difference_ns": -0.017,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step add one and encode, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.58,
+    "t": -0.58,
+    "mean_difference_ns": -0.005,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step erase, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 1.51,
+    "t": 1.51,
+    "mean_difference_ns": 0.006,
+    "median_ns": [
+      40,
+      40
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "reduction step erase, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.88,
+    "t": -0.88,
+    "mean_difference_ns": -0.002,
+    "median_ns": [
+      40,
+      40
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "remainder variable in the divisor only, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 2.64,
+    "t": 2.64,
+    "mean_difference_ns": 0.023,
+    "median_ns": [
+      200,
+      200
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "remainder variable in the divisor only, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 2.1,
+    "t": -2.1,
+    "mean_difference_ns": -0.018,
+    "median_ns": [
+      200,
+      200
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "bitwise remainder, zero or random input",
+    "control": false,
+    "samples": 200000,
+    "max_t": 1.14,
+    "t": 1.14,
+    "mean_difference_ns": 0.024,
+    "median_ns": [
+      1884,
+      1884
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "bitwise remainder, zero or random input",
+    "control": true,
+    "samples": 200000,
+    "max_t": 2.73,
+    "t": -2.73,
+    "mean_difference_ns": -0.039,
+    "median_ns": [
+      1884,
+      1884
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key, another fixed input",
+    "control": false,
+    "samples": 250000,
+    "max_t": 2.4,
+    "t": -2.4,
+    "mean_difference_ns": -7.772,
+    "median_ns": [
+      426920,
+      426921
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key, another fixed input",
+    "control": true,
+    "samples": 250000,
+    "max_t": 0.59,
+    "t": 0.59,
+    "mean_difference_ns": 2.322,
+    "median_ns": [
+      427441,
+      427441
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key, two fixed inputs",
+    "control": false,
+    "samples": 250000,
+    "max_t": 1.36,
+    "t": 1.36,
+    "mean_difference_ns": 5.352,
+    "median_ns": [
+      427421,
+      427412
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key, two fixed inputs",
+    "control": true,
+    "samples": 250000,
+    "max_t": 1.34,
+    "t": -1.34,
+    "mean_difference_ns": -6.03,
+    "median_ns": [
+      426629,
+      426630
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step parsing, fixed or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 0.76,
+    "t": -0.76,
+    "mean_difference_ns": -0.007,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step parsing, fixed or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.71,
+    "t": -0.71,
+    "mean_difference_ns": -0.006,
+    "median_ns": [
+      30,
+      30
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step scalar multiplication, fixed or random input",
+    "control": false,
+    "samples": 250000,
+    "max_t": 2.28,
+    "t": 2.28,
+    "mean_difference_ns": 3.862,
+    "median_ns": [
+      209864,
+      209863
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step scalar multiplication, fixed or random input",
+    "control": true,
+    "samples": 250000,
+    "max_t": 2.47,
+    "t": 2.47,
+    "mean_difference_ns": 3.559,
+    "median_ns": [
+      209923,
+      209923
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step affine coordinates and encoding, fixed or random input",
+    "control": false,
+    "samples": 250000,
+    "max_t": 3.15,
+    "t": -3.15,
+    "mean_difference_ns": -0.142,
+    "median_ns": [
+      6362,
+      6362
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "P-256 public key step affine coordinates and encoding, fixed or random input",
+    "control": true,
+    "samples": 250000,
+    "max_t": 1.01,
+    "t": -1.01,
+    "mean_difference_ns": -0.058,
+    "median_ns": [
+      6362,
+      6362
+    ],
+    "over_threshold": false
+  }
+]

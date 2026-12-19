@@ -1,12 +1,46 @@
 # Results of the timing tests
 
-Results of the tests described in [`timing/README.md`](../README.md), from December 2026. All runs took place on an AMD Ryzen 5 5500 booted into Linux, with one isolated core at a fixed 3.6 GHz. One clock cycle is about 0.28 ns. Each directory has the start of the run in UTC and the commit in its name, and contains the files that `run.sh` wrote. The logs are left out, because they contain only the output of the build and the paths of the machine.
+Results of the tests described in [`timing/README.md`](../README.md), from December 2026. All runs took place on an AMD Ryzen 5 5500 booted into Linux, with one isolated core at a fixed 3.6 GHz. One clock cycle is about 0.28 ns. Each directory has the start of the run in UTC and the commit in its name, and contains the files that `run.sh` wrote, since `1bac8d9` with the summary `summary.md` of `timing/summary.py`. The logs are left out, because they contain only the output of the build and the paths of the machine.
 
 A value is Welch's t of a test at the cropping where it is largest. The threshold is 4.5. A positive value means that the first class, the fixed input in most tests, is slower. The first run did not record signs and differences.
 
+## After the security review
+
+The security review changed ECDSA signing and added the erasure of the stack, and `fips204` moved to 0.5.1. The runs at commit `1bac8d9` measure that code, [natively](20261218T191850Z-1bac8d969bf3) and [in WebAssembly](20261218T233324Z-1bac8d969bf3). They do not yet allow the first release of Core.
+
+| Operation | Native, 3 repetitions | WebAssembly in Node.js, 2 repetitions |
+| --- | --- | --- |
+| Account key derivation | -15.6, -8.7, -4.2 | +2.3, -3.8 |
+| P-256 private key reduction | -0.7, -0.5, +1.7 | -1.1, +3.6 |
+| P-256 public key | -1.7, +0.9, +1.1 | +1.6, -1.2 |
+| ECDSA P-256 signing | +1.5, -1.0, -1.4 | +1.3, +1.9 |
+| SLH-DSA key generation | -0.9, -1.0, +1.1 | +1.6, -1.8 |
+| AES-256-GCM tag check | -1.0, -1.7, -0.7 | -1.4, -2.6 |
+| Word lookup | +1.1, +0.9, +0.5 | -1.7, -2.4 |
+| Word output | +1.9, -1.3, +1.9 | -1.4, +0.8 |
+| Phrase checksum | +1.7, +0.7, -1.3 | -0.7, -1.1 |
+
+* In WebAssembly every operation stayed below the threshold. One control gave -5.3 in the first repetition: the control of the diagnostic test "bitwise remainder, zero or random input". Both classes of a control take random inputs, so the run in WebAssembly is repeated before it counts.
+* Natively the account key derivation repeated as before, with differences of the means of 0.15, 0.09 and 0.04 ns, at most about half a clock cycle.
+* The diagnostic test of HKDF-SHA-512 alone gave +17.4, +24.5 and +28.0, with differences of 0.07, 0.26 and 0.28 ns, up to about one clock cycle. At `b0b4554` it gave +1.0, -3.4 and +1.7. HKDF is a part of the account key derivation, so condition 2 of [decision 0077](https://github.com/Quansium/docs/blob/main/decisions/0077-timing-values-without-a-cause-in-the-code.md) does not hold. The value of the derivation natively blocks the release until the code changes or a diagnostic test explains it.
+* The other diagnostic values above the threshold were the conversion to affine coordinates natively (-6.1 once) and, in WebAssembly, the multiplication chain (+8.3), the multiplication chain with a zero or random input (-10.6, -5.2) and the reduction with two fixed inputs (-4.8 once), as in the runs before.
+
+### Machine code of HKDF
+
+The release builds of the tests at `b0b4554` and at `1bac8d9` for x86-64 were disassembled with `objdump`, and addresses were replaced by a placeholder before the comparison. The test of HKDF, the HKDF-SHA-512 of Core (`Hkdf::derive`) and the compression functions of SHA-512 in `sha2` have the same instructions in both builds. Only their addresses changed, because the changes of ECDSA signing moved the code that follows them. Within 64 bytes, `Hkdf::derive` moved from offset 16 to 32, the generic compression from 48 to 32, and both AVX2 compression functions from 32 to 16.
+
+The same instructions at other addresses gave other values. This points to an effect of where the code lies rather than of the code itself, but does not explain the value, because the two classes still differ only in their data.
+
+### Next diagnostic tests
+
+* HKDF-SHA-512 with two fixed master secrets: a value here depends on the two values, a value only in the test with a fixed or a random master secret on whether the input repeats.
+* HKDF-SHA-512 with a zero or a random master secret.
+* SHA-512 of one block alone, the compression of which HKDF consists.
+* `run.sh --diagnostics --align <n>` builds the native tests with every function aligned to 2^n bytes. If the values of HKDF change with the alignment while the instructions stay the same, they come from where the code lies.
+
 ## Result
 
-The last three runs, at commit `b0b4554`, decide about the first release of Core. They use the corrected tests, see [below](#error-in-the-tests-before-b0b4554).
+The three runs at commit `b0b4554`, before the security review, were the first with the corrected tests, see [below](#error-in-the-tests-before-b0b4554).
 
 | Operation | Native, 3 repetitions | WebAssembly in Node.js, 2 or 7 repetitions |
 | --- | --- | --- |
@@ -135,6 +169,8 @@ The runs up to `f36c7ec` used the tests before their correction.
 | [`20261213T224902Z`](20261213T224902Z-b0b455476802) | Core, native, with the diagnostic tests, corrected tests | 3 |
 | [`20261214T012555Z`](20261214T012555Z-b0b455476802) | Core, WebAssembly, with the diagnostic tests, corrected tests | 2 |
 | [`20261214T065635Z`](20261214T065635Z-b0b455476802) | Selected tests of Core, WebAssembly, corrected tests | 5 |
+| [`20261218T191850Z`](20261218T191850Z-1bac8d969bf3) | Core, native, with the diagnostic tests, after the security review | 3 |
+| [`20261218T233324Z`](20261218T233324Z-1bac8d969bf3) | Core, WebAssembly, with the diagnostic tests, after the security review | 2 |
 
 ## Success criteria
 

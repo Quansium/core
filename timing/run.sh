@@ -2,7 +2,7 @@
 # Timing tests of decision 0076 on the computer prepared by setup.sh. Run it from the user account:
 #
 #   sudo timing/run.sh <output directory> [repetitions]
-#   sudo timing/run.sh --diagnostics [--only <text>] <output directory> [repetitions]
+#   sudo timing/run.sh --diagnostics [--align <n>] [--only <text>] <output directory> [repetitions]
 #   sudo timing/run.sh --wasm [--diagnostics] [--v8-tiers] [--v8-flags <flags>] [--only <text>] <output directory> [repetitions]
 #   sudo timing/run.sh --check [--diagnostics] <output directory>
 #
@@ -15,7 +15,9 @@
 # separated by |. --v8-tiers runs the tests in WebAssembly three times in each repetition: with the
 # default compilers of V8, with only its baseline compiler Liftoff and with only its optimising compiler
 # TurboFan. --v8-flags gives further flags of V8 to Node.js in every run in WebAssembly, for example
-# "--no-wasm-inlining". --check runs every step once with few samples to test the setup.
+# "--no-wasm-inlining". --align with a number n from 4 to 7 builds the native tests with every function
+# aligned to 2^n bytes, into its own target directory, to tell effects of where the code lies from effects
+# of the code. --check runs every step once with few samples to test the setup.
 #
 # During the measurements the network is down, background services are stopped, frequency boost is
 # off, the reserved core runs at a fixed frequency without its other hardware thread, and the tests
@@ -28,6 +30,7 @@ wasm=0
 tiers=0
 v8flags=
 only=
+align=
 while true; do
   case "${1:-}" in
     --check) check=1 ;;
@@ -42,6 +45,10 @@ while true; do
       only=${2:-}
       shift
       ;;
+    --align)
+      align=${2:-}
+      shift
+      ;;
     *) break ;;
   esac
   shift
@@ -53,6 +60,24 @@ fi
 if { [ "$tiers" -eq 1 ] || [ -n "$v8flags" ]; } && [ "$wasm" -eq 0 ]; then
   echo "--v8-tiers and --v8-flags work only together with --wasm" >&2
   exit 1
+fi
+if [ -n "$align" ]; then
+  case "$align" in
+    4 | 5 | 6 | 7) ;;
+    *)
+      echo "--align takes a number from 4 to 7" >&2
+      exit 1
+      ;;
+  esac
+  if [ "$diagnostics" -eq 0 ] || [ "$wasm" -eq 1 ]; then
+    echo "--align works only together with --diagnostics, natively" >&2
+    exit 1
+  fi
+fi
+# The environment of the native build and tests of Core.
+native_env=()
+if [ -n "$align" ]; then
+  native_env=(RUSTFLAGS="-C llvm-args=-align-all-functions=$align" CARGO_TARGET_DIR="target/align-$align")
 fi
 case "$v8flags" in
   *[!a-z0-9=,._\ -]*)
@@ -119,7 +144,7 @@ note() { echo "$(date -u +%H:%M:%S) $*" | tee -a "$log"; }
 note "Building"
 wasi_runner="node --no-warnings $repo/timing/wasi.mjs"
 if [ "$wasm" -eq 0 ]; then
-  as_user "$repo" cargo test --locked --release -p quansium-core --lib --no-run 2>> "$log"
+  as_user "$repo" env "${native_env[@]}" cargo test --locked --release -p quansium-core --lib --no-run 2>> "$log"
 fi
 if [ "$diagnostics" -eq 0 ] || [ "$wasm" -eq 1 ]; then
   as_user "$repo" env CARGO_TARGET_WASM32_WASIP1_RUNNER="$wasi_runner" \
@@ -216,6 +241,7 @@ json.dump({
     "wasm": bool($wasm),
     "v8_tiers": bool($tiers),
     "v8_flags": "$v8flags",
+    "function_alignment_bytes": 2 ** int("$align") if "$align" else None,
     "only": sys.argv[2],
     "repetitions": $repetitions,
     "samples": {"core": $core_samples, "evaluation": $evaluation_samples, "evaluation_wasm": $wasm_samples},
@@ -265,8 +291,8 @@ harness=(timing::timing -- --ignored --exact --nocapture)
 for ((r = 1; r <= repetitions; r++)); do
   if [ "$wasm" -eq 0 ]; then
     note "Repetition $r: Core, native"
-    measure "$repo" env QUANSIUM_TIMING_SAMPLES="$core_samples" QUANSIUM_TIMING_DIAGNOSTICS="$diagnostics" \
-      QUANSIUM_TIMING_FILTER="$only" "${core_native[@]}" "${harness[@]}" > "$dir/core-native-$r.log" 2>&1
+    measure "$repo" env "${native_env[@]}" QUANSIUM_TIMING_SAMPLES="$core_samples" \
+      QUANSIUM_TIMING_DIAGNOSTICS="$diagnostics" QUANSIUM_TIMING_FILTER="$only" "${core_native[@]}" "${harness[@]}" > "$dir/core-native-$r.log" 2>&1
     collect "$dir/core-native-$r.log" "$dir/core-native-$r.json" | tee -a "$log"
   fi
   [ "$diagnostics" -eq 0 ] || [ "$wasm" -eq 1 ] || continue

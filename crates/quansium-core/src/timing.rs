@@ -29,6 +29,8 @@
 //! same private keys as the test of the public key, for the values that it showed in WebAssembly. The
 //! same test with another fixed private key tells a dependence on that key from an effect of the whole
 //! function.
+//! The tests of HKDF-SHA-512 with two fixed or a zero master secret and of SHA-512 alone take apart the
+//! HKDF of the account key derivation, whose test alone repeated values natively at commit `1bac8d9`.
 //!
 //! Steps that are not tested here:
 //!
@@ -567,6 +569,21 @@ const DIAGNOSTICS: &[Test] = &[
         run: hkdf_only,
     },
     Test {
+        name: "HKDF-SHA-512 of an account key, two fixed inputs",
+        share: 1.0,
+        run: hkdf_two_fixed,
+    },
+    Test {
+        name: "HKDF-SHA-512 of an account key, zero or random input",
+        share: 1.0,
+        run: hkdf_zero,
+    },
+    Test {
+        name: "SHA-512 of one block, fixed or random input",
+        share: 1.0,
+        run: sha512_block,
+    },
+    Test {
         name: "P-256 private key reduction, two fixed inputs",
         share: 1.0,
         run: reduction_two_fixed,
@@ -701,6 +718,60 @@ fn hkdf_only(name: &'static str, samples: usize, control: bool) -> Outcome {
             let mut x = [0u8; P256_INPUT_LEN];
             s.expand(&id, ALGORITHM_ECDSA_P256, &mut x).map(|()| x)
         },
+    )
+}
+
+/// The account key of the tests of HKDF-SHA-512.
+const HKDF_ID: AccountKeyId = AccountKeyId {
+    chain_id: 1,
+    account_index: 0,
+    key_index: 0,
+};
+
+/// Measures [`hkdf_only`] for a master secret that `load` writes before each measurement.
+fn hkdf_with(
+    name: &'static str,
+    samples: usize,
+    mut load: impl FnMut(&mut MasterSecret, u8, u64),
+) -> Outcome {
+    let mut secret = MasterSecret::from_bytes([0; 32]);
+    measure(name, samples, &mut secret, &mut load, |s| {
+        let mut x = [0u8; P256_INPUT_LEN];
+        s.expand(&HKDF_ID, ALGORITHM_ECDSA_P256, &mut x).map(|()| x)
+    })
+}
+
+/// [`hkdf_only`] of two different fixed master secrets. Both classes compute a random input before each
+/// measurement, so that the work before the measurement is the same. A value here and not in
+/// [`hkdf_only`] depends on the two values, and a value only in [`hkdf_only`] on whether the input
+/// repeats.
+fn hkdf_two_fixed(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let first: [u8; 32] = input(name, 0, 0, false);
+    let second: [u8; 32] = input(name, 1, 0, false);
+    hkdf_with(name, samples, |s, class, index| {
+        black_box(input::<32>(name, 1, index, false));
+        *s = MasterSecret::from_bytes(select(class_mask(class, control), &first, &second));
+    })
+}
+
+/// [`hkdf_only`] of a master secret of zero bytes or a random master secret.
+fn hkdf_zero(name: &'static str, samples: usize, control: bool) -> Outcome {
+    hkdf_with(name, samples, |s, class, index| {
+        let random = input(name, 1, index, false);
+        *s = MasterSecret::from_bytes(select(class_mask(class, control), &[0; 32], &random));
+    })
+}
+
+/// SHA-512 of a fixed or a random input of 64 bytes, which is one compression of a block with its
+/// padding. HKDF-SHA-512 of an account key consists of such compressions.
+fn sha512_block(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut x = [0u8; 64];
+    measure(
+        name,
+        samples,
+        &mut x,
+        |x, class, index| *x = input(name, class, index, control),
+        |x| Sha512::digest(*x),
     )
 }
 

@@ -31,7 +31,14 @@ The runs at commit `bfe37a7` measure the same code of Core as those at `1bac8d9`
 | Each part alone below the threshold | Does not hold. HKDF alone gave +9.3 once in the default build and repeated at 64 bytes. The reduction, the other part, was not measured in these runs. At `1bac8d9` it gave -0.7, -0.5 and +1.7. |
 | Difference below one clock cycle | Holds. At most 0.18 ns, about two thirds of a clock cycle, in every repetition of every build. |
 
-The native value of the account key derivation therefore still blocks the first release under decision 0077. These runs show that the value follows the placement of the code rather than its instructions. Whether that counts as an explanation in the sense of decision 0077 is open.
+These runs show that the value follows the placement of the code rather than its instructions. [Decision 0082](https://github.com/Quansium/docs/blob/main/decisions/0082-native-timing-value-follows-code-placement.md) amends condition 2 for native builds: it also holds when a build with functions aligned to another size, with the same instructions, shows no repeated value of the operation and of its parts that were above the threshold. The value is a known limitation of the native crates, named in the [changelog](../../CHANGELOG.md), and does not block the first release.
+
+### Machine code with aligned functions
+
+The release builds of the tests at `1af277e`, with the same code of Core as `bfe37a7`, were built with the default alignment and with functions aligned to 32 bytes and disassembled with `objdump`. Relative addresses, padding and jump targets were replaced by placeholders before the comparison.
+
+* HKDF-SHA-512 of Core (`Hkdf::derive`), the tests of HKDF, the reduction of the P-256 private key with its steps in `p256` and `crypto-bigint`, and both AVX2 compression functions of SHA-512 have the same instructions in both builds.
+* Only the generic compression of SHA-512 in `sha2` was compiled differently. The processor of the timing computer has AVX2, so of this function it runs only the first instructions, which choose the AVX2 compression. There one register and one stack slot differ.
 
 ## After the security review
 

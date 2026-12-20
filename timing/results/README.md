@@ -4,6 +4,35 @@ Results of the tests described in [`timing/README.md`](../README.md), from Decem
 
 A value is Welch's t of a test at the cropping where it is largest. The threshold is 4.5. A positive value means that the first class, the fixed input in most tests, is slower. The first run did not record signs and differences.
 
+## Alignment of the code
+
+The runs at commit `bfe37a7` measure the same code of Core as those at `1bac8d9`. Only the tests changed. Three native runs measured the account key derivation, HKDF-SHA-512 and SHA-512 with the [default alignment](20261220T011937Z-bfe37a79fc0f) of functions and with every function aligned to [32 bytes](20261220T012108Z-bfe37a79fc0f) and to [64 bytes](20261220T012239Z-bfe37a79fc0f). The alignment only changes where each function starts. A [run in WebAssembly](20261220T012416Z-bfe37a79fc0f) repeated every test of Core.
+
+| Native test | Default | 32 bytes | 64 bytes |
+| --- | --- | --- | --- |
+| Account key derivation | +17.0, -16.9, -9.3 | -4.5, -3.1, +1.4 | -5.2, -14.8, -9.9 |
+| HKDF-SHA-512 of an account key | +9.3, -2.5, +3.4 | +1.7, -4.0, -0.7 | -8.5, -13.4, -15.0 |
+| HKDF-SHA-512, two fixed master secrets | -84.6, -76.1, -41.4 | -22.9, -35.8, -17.8 | +10.8, -1.6, -2.3 |
+| HKDF-SHA-512, zero or random master secret | -25.4, -9.2, +14.2 | -5.9, +4.6, +2.0 | +10.6, -3.7, +8.8 |
+| SHA-512 of one block, fixed or random input | -1.3, -2.7, +2.3 | -1.4, -0.7, -2.4 | +1.8, +0.6, +3.0 |
+| Largest difference of the account key derivation | 0.18 ns | 0.11 ns | 0.14 ns |
+| Largest difference of HKDF with two fixed master secrets | 0.86 ns | 0.55 ns | 0.14 ns |
+
+* In WebAssembly every operation of Core stayed below the threshold, except the reduction of the P-256 private key with -5.1 once, and every control stayed below 3.9. This run replaces the run in WebAssembly at `1bac8d9`, in which a control was above the threshold. The diagnostic values above the threshold were those of the multiplication chain, as in the runs before.
+* SHA-512 of one block stayed below the threshold in all nine native repetitions.
+* With the same instructions the values changed with the placement of the code. At 32 bytes neither the account key derivation nor HKDF alone repeated a value above the threshold. At 64 bytes both repeated with a negative sign, while HKDF alone was positive in the runs at `1bac8d9`. In the default build the account key derivation changed its sign between two repetitions of the same binary, from +17.0 to -16.9.
+* HKDF with two fixed master secrets shows that its time depends on the two values in some placements of the code: by up to 0.86 ns, about three clock cycles, in the default build. The machine code has no branches and no memory accesses that depend on the master secret, see condition 1 below, and both classes run the same instructions at the same addresses. This points to the processor, which makes a difference between the two values whose size depends on where the code lies. Which part of the processor makes it is not known.
+
+### Decision 0077 for the default build
+
+| Condition | Check |
+| --- | --- |
+| No branches and memory accesses that depend on secrets | Holds. The check at `f36c7ec` covers HKDF and SHA-512, whose instructions were the same at `b0b4554` and `1bac8d9`. Commit `bfe37a7` changed only the tests. |
+| Each part alone below the threshold | Does not hold. HKDF alone gave +9.3 once in the default build and repeated at 64 bytes. The reduction, the other part, was not measured in these runs. At `1bac8d9` it gave -0.7, -0.5 and +1.7. |
+| Difference below one clock cycle | Holds. At most 0.18 ns, about two thirds of a clock cycle, in every repetition of every build. |
+
+The native value of the account key derivation therefore still blocks the first release under decision 0077. These runs show that the value follows the placement of the code rather than its instructions. Whether that counts as an explanation in the sense of decision 0077 is open.
+
 ## After the security review
 
 The security review changed ECDSA signing and added the erasure of the stack, and `fips204` moved to 0.5.1. The runs at commit `1bac8d9` measure that code, [natively](20261218T191850Z-1bac8d969bf3) and [in WebAssembly](20261218T233324Z-1bac8d969bf3). They do not yet allow the first release of Core.
@@ -31,7 +60,7 @@ The release builds of the tests at `b0b4554` and at `1bac8d9` for x86-64 were di
 
 The same instructions at other addresses gave other values. This points to an effect of where the code lies rather than of the code itself, but does not explain the value, because the two classes still differ only in their data.
 
-### Next diagnostic tests
+### Diagnostic tests added after these runs
 
 * HKDF-SHA-512 with two fixed master secrets: a value here depends on the two values, a value only in the test with a fixed or a random master secret on whether the input repeats.
 * HKDF-SHA-512 with a zero or a random master secret.
@@ -171,6 +200,10 @@ The runs up to `f36c7ec` used the tests before their correction.
 | [`20261214T065635Z`](20261214T065635Z-b0b455476802) | Selected tests of Core, WebAssembly, corrected tests | 5 |
 | [`20261218T191850Z`](20261218T191850Z-1bac8d969bf3) | Core, native, with the diagnostic tests, after the security review | 3 |
 | [`20261218T233324Z`](20261218T233324Z-1bac8d969bf3) | Core, WebAssembly, with the diagnostic tests, after the security review | 2 |
+| [`20261220T011937Z`](20261220T011937Z-bfe37a79fc0f) | Account key derivation, HKDF and SHA-512, native, default alignment | 3 |
+| [`20261220T012108Z`](20261220T012108Z-bfe37a79fc0f) | The same, functions aligned to 32 bytes | 3 |
+| [`20261220T012239Z`](20261220T012239Z-bfe37a79fc0f) | The same, functions aligned to 64 bytes | 3 |
+| [`20261220T012416Z`](20261220T012416Z-bfe37a79fc0f) | Core, WebAssembly, with the diagnostic tests | 2 |
 
 ## Success criteria
 

@@ -214,12 +214,12 @@ The runs up to `f36c7ec` used the tests before their correction.
 
 ## Success criteria
 
-[`criteria-windows.json`](criteria-windows.json) holds the measurement of the [success criteria](https://github.com/Quansium/docs/blob/main/requirements/core.md) of Core in browsers with `typescript/bench/criteria.mjs`, at commit `ba1d3f1`, after the security review, on the same computer under Windows, with 1,000 samples. The first measurement at commit `f36c7ec` gave 2.5 ms less for the 95th percentile of signing in Chromium, while the median changed by 0.2 ms. The other values changed by less than 1.5 ms, and the module grew by less than 1 kB with gzip.
+[`criteria-windows.json`](criteria-windows.json) holds the measurement of the [success criteria](https://github.com/Quansium/docs/blob/main/requirements/core.md) of Core in browsers with `typescript/bench/criteria.mjs`, at commit `2febda8`, with `fips204` 0.5.2, on the same computer under Windows, with 1,000 samples. The earlier measurements at commits `f36c7ec` and `ba1d3f1` gave 95th percentiles of signing between 6.3 and 10.0 ms. Programs that run at the same time change these values more than the versions do. In six alternating runs with 500 samples, two of them disturbed by other load, the medians of signing with `fips204` 0.5.1 and 0.5.2 differed by less than 0.2 ms in the undisturbed runs.
 
 | Criterion | Limit | Chromium | Firefox | WebKit |
 | --- | --- | --- | --- | --- |
-| Hybrid signing of a user operation, 95th percentile | 25 ms | 8.8 ms | 9.7 ms | 8.9 ms |
-| Hybrid verification of a user operation, 95th percentile | 5 ms | 1.4 ms | 1.7 ms | 2.0 ms |
+| Hybrid signing of a user operation, 95th percentile | 25 ms | 5.9 ms | 8.5 ms | 7.2 ms |
+| Hybrid verification of a user operation, 95th percentile | 5 ms | 1.3 ms | 1.3 ms | 1.5 ms |
 | Size of the module with gzip | 250 kB | 170 kB | 170 kB | 170 kB |
 
-The line coverage of project code was 98.8 percent in continuous integration at commit `8fc5b8d`, the last commit of the security review, against the target of 95 percent.
+The line coverage of project code was 98.8 percent in continuous integration at commit `9edf78f`, the update to `fips204` 0.5.2, against the target of 95 percent.

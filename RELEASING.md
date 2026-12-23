@@ -77,7 +77,7 @@ Trusted publishing needs an existing package, so the maintainer publishes the fi
 ### Accounts
 
 * crates.io: the login uses the GitHub account of the project. The e-mail address is verified in the account settings.
-* npm: the account uses two security keys, and its recovery codes are stored offline. The free organization `quansium` provides the scope `@quansium`.
+* npm: the account uses phishing-resistant two-factor authentication, and its recovery codes are stored offline. The free organization `quansium` provides the scope `@quansium`.
 
 ### Crates
 

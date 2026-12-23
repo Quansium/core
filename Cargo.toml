@@ -20,7 +20,7 @@ aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "z
 argon2 = { version = "=0.6.0", default-features = false, features = ["zeroize"] }
 blake2 = { version = "=0.11.0", default-features = false }
 crypto-bigint = { version = "=0.7.11", default-features = false, features = ["zeroize"] }
-fips204 = { version = "=0.5.1", default-features = false, features = ["ml-dsa-65"] }
+fips204 = { version = "=0.5.2", default-features = false, features = ["ml-dsa-65"] }
 fips205 = { version = "=0.5.0", default-features = false, features = ["slh-dsa-sha2-192s"] }
 getrandom = { version = "=0.4.3", default-features = false }
 hkdf = { version = "=0.13.0", default-features = false }

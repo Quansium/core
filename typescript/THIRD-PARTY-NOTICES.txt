@@ -30,7 +30,7 @@ Used under the Apache License 2.0, whose text is in the file LICENSE:
 * ecdsa 0.17.1, https://crates.io/crates/ecdsa/0.17.1
 * elliptic-curve 0.14.3, https://crates.io/crates/elliptic-curve/0.14.3
 * ff 0.14.0, https://crates.io/crates/ff/0.14.0
-* fips204 0.5.1, https://crates.io/crates/fips204/0.5.1
+* fips204 0.5.2, https://crates.io/crates/fips204/0.5.2
 * fips205 0.5.0, https://crates.io/crates/fips205/0.5.0
 * getrandom 0.4.3, https://crates.io/crates/getrandom/0.4.3
 * ghash 0.6.0, https://crates.io/crates/ghash/0.6.0

@@ -7,7 +7,7 @@ Each candidate library is wrapped in an adapter with a common interface per algo
 | Algorithm | Crate | Version | License |
 | --- | --- | --- | --- |
 | ML-DSA-65 | [`ml-dsa`](https://crates.io/crates/ml-dsa) | 0.1.2 | Apache-2.0 or MIT |
-| ML-DSA-65 | [`fips204`](https://crates.io/crates/fips204) | 0.5.1 | MIT or Apache-2.0 |
+| ML-DSA-65 | [`fips204`](https://crates.io/crates/fips204) | 0.5.2 | MIT or Apache-2.0 |
 | ML-DSA-65 | [`libcrux-ml-dsa`](https://crates.io/crates/libcrux-ml-dsa) | 0.0.12 | Apache-2.0 |
 | SLH-DSA-SHA2-192s | [`slh-dsa`](https://crates.io/crates/slh-dsa) | 0.2.0-rc.5 | Apache-2.0 or MIT |
 | SLH-DSA-SHA2-192s | [`fips205`](https://crates.io/crates/fips205) | 0.5.0 | MIT or Apache-2.0 |
@@ -125,7 +125,7 @@ Browsers round `performance.now()`. The page is served with the headers for cros
 | Module | Bytes | Bytes with gzip |
 | --- | --- | --- |
 | `ml-dsa` | 118,102 | 29,986 |
-| `fips204` | 231,058 | 44,178 |
+| `fips204` | 234,770 | 44,493 |
 | `libcrux-ml-dsa` | 284,653 | 74,976 |
 | `ml-kem` | 51,413 | 17,891 |
 | `fips203` | 79,715 | 25,497 |

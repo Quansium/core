@@ -47,6 +47,33 @@ The new diagnostic tests named "64 times" decide between the two. They measure 6
 * If the time depends on the master secret, the difference of a whole measurement grows with the number of derivations: 0.1 ns for one derivation gives about 6 ns.
 * If the difference comes from the clock or the start of the measurement, it counts once and stays at about 1 ns or less for the whole measurement, 0.02 ns for each derivation.
 
+### Runs of 64 derivations
+
+The runs at commit `a68df8f` contain the tests named "64 times", with the [default alignment](20261225T140334Z-a68df8f4090a) of functions and with every function aligned to [32 bytes](20261225T141030Z-a68df8f4090a) and to [64 bytes](20261225T141725Z-a68df8f4090a). By the rule above, the time of the derivation depends on the master secret, and the clock does not explain the values.
+
+The table gives the difference of the means for one derivation in ns, which is the difference of the whole measurement divided by 64. Every value in it was above the threshold.
+
+| Native test, 64 times | Default | 32 bytes | 64 bytes |
+| --- | --- | --- | --- |
+| Account key derivation, fixed or random master secret | -0.54, -1.28, -0.95 | -0.53, -0.20, -0.49 | -0.12, +0.06, +0.66 |
+| HKDF-SHA-512, fixed or random master secret | +0.25, -0.08, +0.12 | +0.10, -0.19, +0.04 | +0.23, -0.23, -0.40 |
+| HKDF-SHA-512, two fixed master secrets | -0.33, +0.67, +0.24 | +0.75, +0.31, -0.11 | -0.92, +0.53, +0.59 |
+| HKDF-SHA-512, zero or random master secret | +0.29, +0.97, -2.78 | +0.35, +0.53, +0.42 | -0.26, +0.32, -2.04 |
+
+* The differences of the whole measurements were 3 to 178 ns. An error of the clock would have stayed at about 1 ns.
+* All controls stayed below 2.7, and their differences below 0.08 ns for one derivation.
+* The largest difference of the account key derivation was 1.28 ns, about 4.6 clock cycles, or 0.06 percent of its time. In the tests of one derivation in the same runs it was at most 0.27 ns.
+* The two fixed master secrets are the same in every repetition, and the sign of their difference still changes from one start of the same program to the next. The difference therefore depends on the master secret together with something that is new in each start, such as the addresses of the memory.
+* SHA-512 of one block stayed below the threshold again. This does not show that the compression is free of the effect: the difference of HKDF, divided by its compressions, is close to the smallest difference which that test can show.
+
+The number of instructions does not depend on the master secret. The hardware counters of the same processor were read around 64 derivations in a copy of the test code, in a virtual machine and outside of these runs, 20,000 times each for a fixed master secret, for random ones, for zero bytes and for bytes of ones. Every kind had the same smallest and most frequent count, 2,165,083 instructions and 33,364 branches. The other counts were higher by the same small number of both, as interrupts cause. Together with the check of the machine code this points to the processor and not to a branch in the code. Which part of the processor makes the difference is not known.
+
+What follows for the release:
+
+* Condition 3 of decision 0077 does not hold for the native account key derivation, because the difference is above one clock cycle. The native crate `quansium-core` stays blocked. The crate `quansium-verify` handles only public data.
+* The tests named "64 times" have not run in WebAssembly on the timing computer. The clean result there comes from tests of one derivation, which are less sensitive. They run there before the release.
+* The rule for that run, set before it: the test of 64 account key derivations measures the operation itself, so a value above the threshold that repeats in it blocks the release of the module, like a value of the operation in decision 0077.
+
 ## Alignment of the code
 
 The runs at commit `bfe37a7` measure the same code of Core as those at `1bac8d9`. Only the tests changed. Three native runs measured the account key derivation, HKDF-SHA-512 and SHA-512 with the [default alignment](20261220T011937Z-bfe37a79fc0f) of functions and with every function aligned to [32 bytes](20261220T012108Z-bfe37a79fc0f) and to [64 bytes](20261220T012239Z-bfe37a79fc0f). The alignment only changes where each function starts. A [run in WebAssembly](20261220T012416Z-bfe37a79fc0f) repeated every test of Core.

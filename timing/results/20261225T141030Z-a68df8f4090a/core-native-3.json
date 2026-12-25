@@ -1,0 +1,236 @@
+[
+  {
+    "name": "account key derivation",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 16.27,
+    "t": -16.27,
+    "mean_difference_ns": -0.158,
+    "median_ns": [
+      2254,
+      2254
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "account key derivation",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.31,
+    "t": 0.31,
+    "mean_difference_ns": 0.003,
+    "median_ns": [
+      2254,
+      2254
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 19.67,
+    "t": -19.67,
+    "mean_difference_ns": -0.203,
+    "median_ns": [
+      1944,
+      1953
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.2,
+    "t": -1.2,
+    "mean_difference_ns": -0.012,
+    "median_ns": [
+      1944,
+      1944
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, two fixed inputs",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 44.96,
+    "t": 44.96,
+    "mean_difference_ns": 0.462,
+    "median_ns": [
+      1983,
+      1983
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, two fixed inputs",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.74,
+    "t": -0.74,
+    "mean_difference_ns": -0.007,
+    "median_ns": [
+      1983,
+      1983
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, zero or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 45.0,
+    "t": -45.0,
+    "mean_difference_ns": -0.463,
+    "median_ns": [
+      1954,
+      1954
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, zero or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 1.13,
+    "t": -1.13,
+    "mean_difference_ns": -0.028,
+    "median_ns": [
+      1954,
+      1954
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "account key derivation, 64 times, fixed or random input",
+    "control": false,
+    "samples": 100000,
+    "max_t": 46.39,
+    "t": -46.39,
+    "mean_difference_ns": -31.571,
+    "median_ns": [
+      142461,
+      142492
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "account key derivation, 64 times, fixed or random input",
+    "control": true,
+    "samples": 100000,
+    "max_t": 2.0,
+    "t": -2.0,
+    "mean_difference_ns": -0.881,
+    "median_ns": [
+      142471,
+      142471
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, 64 times, fixed or random input",
+    "control": false,
+    "samples": 100000,
+    "max_t": 15.92,
+    "t": 15.92,
+    "mean_difference_ns": 2.804,
+    "median_ns": [
+      123075,
+      123075
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, 64 times, fixed or random input",
+    "control": true,
+    "samples": 100000,
+    "max_t": 1.48,
+    "t": 1.48,
+    "mean_difference_ns": 0.322,
+    "median_ns": [
+      122984,
+      122984
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, 64 times, two fixed inputs",
+    "control": false,
+    "samples": 100000,
+    "max_t": 31.27,
+    "t": -31.27,
+    "mean_difference_ns": -6.944,
+    "median_ns": [
+      123115,
+      123125
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, 64 times, two fixed inputs",
+    "control": true,
+    "samples": 100000,
+    "max_t": 2.53,
+    "t": -2.53,
+    "mean_difference_ns": -1.03,
+    "median_ns": [
+      122975,
+      122975
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, 64 times, zero or random input",
+    "control": false,
+    "samples": 100000,
+    "max_t": 89.95,
+    "t": 89.95,
+    "mean_difference_ns": 26.936,
+    "median_ns": [
+      123636,
+      123616
+    ],
+    "over_threshold": true
+  },
+  {
+    "name": "HKDF-SHA-512 of an account key, 64 times, zero or random input",
+    "control": true,
+    "samples": 100000,
+    "max_t": 1.22,
+    "t": 1.22,
+    "mean_difference_ns": 0.904,
+    "median_ns": [
+      123656,
+      123656
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "SHA-512 of one block, fixed or random input",
+    "control": false,
+    "samples": 1000000,
+    "max_t": 2.27,
+    "t": 2.27,
+    "mean_difference_ns": 0.027,
+    "median_ns": [
+      270,
+      270
+    ],
+    "over_threshold": false
+  },
+  {
+    "name": "SHA-512 of one block, fixed or random input",
+    "control": true,
+    "samples": 1000000,
+    "max_t": 0.5,
+    "t": -0.5,
+    "mean_difference_ns": -0.006,
+    "median_ns": [
+      270,
+      270
+    ],
+    "over_threshold": false
+  }
+]

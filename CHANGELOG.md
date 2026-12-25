@@ -12,4 +12,4 @@ The first release of Quansium Core.
 
 ### Known limitations
 
-* Native builds: on the timing computer the time of the account key derivation differs between a fixed and a random master secret by less than one clock cycle, at most 0.18 ns. HKDF-SHA-512 alone differs between two fixed master secrets by up to 0.86 ns, about three clock cycles. Both depend on where the compiled code lies, and the cause in the processor is not known. See [decision 0082](https://github.com/Quansium/docs/blob/main/decisions/0082-native-timing-value-follows-code-placement.md) and the [results](https://github.com/Quansium/core/blob/main/timing/results/README.md#alignment-of-the-code). In WebAssembly, which the wallet uses, no operation showed a repeated value.
+* Native builds: on the timing computer the measured time of the account key derivation differs between a fixed and a random master secret by up to 0.77 ns, about three clock cycles, of about 2,250 ns. The cause is not known yet. See the [results](https://github.com/Quansium/core/blob/main/timing/results/README.md#code-for-the-first-release). In WebAssembly, which the wallet uses, no operation showed a repeated value.

@@ -4,6 +4,49 @@ Results of the tests described in [`timing/README.md`](../README.md), from Decem
 
 A value is Welch's t of a test at the cropping where it is largest. The threshold is 4.5. A positive value means that the first class, the fixed input in most tests, is slower. The first run did not record signs and differences.
 
+## Code for the first release
+
+The runs at commit `6f64aa0` measure Core with `fips204` 0.5.2: natively with the [default alignment](20261224T155933Z-6f64aa01baba) of functions and every test, natively with every function aligned to [32 bytes](20261224T183659Z-6f64aa01baba) and to [64 bytes](20261224T183830Z-6f64aa01baba) and the tests of the account key derivation, and [in WebAssembly](20261224T184001Z-6f64aa01baba) with every test. They do not allow the first release of the native crates.
+
+| Operation | Native, 3 repetitions | WebAssembly in Node.js, 2 repetitions |
+| --- | --- | --- |
+| Account key derivation | -2.8, +10.2, +10.9 | -2.0, -1.4 |
+| P-256 private key reduction | +1.5, +1.5, +0.7 | +3.3, +3.5 |
+| P-256 public key | +0.9, -1.2, -0.9 | +0.3, -2.2 |
+| ECDSA P-256 signing | -1.0, +1.7, +0.9 | -3.2, -1.3 |
+| SLH-DSA key generation | +0.3, +2.1, -1.4 | -1.0, +1.1 |
+| AES-256-GCM tag check | +1.0, -0.9, -1.8 | +1.1, +1.1 |
+| Word lookup | -1.9, +1.4, -0.9 | -1.6, -1.4 |
+| Word output | +1.0, +1.7, -0.4 | +1.6, +1.9 |
+| Phrase checksum | -2.1, +1.7, -2.0 | +1.2, -1.2 |
+
+* In WebAssembly every operation and every control stayed below the threshold. Diagnostic values above it were those of the multiplication chain, of the reduction with two fixed inputs and of the scalar multiplication without a mask, as in the runs before.
+* Natively every control stayed below 3.1, and every operation except the account key derivation stayed below the threshold.
+
+| Native test | Default | 32 bytes | 64 bytes |
+| --- | --- | --- | --- |
+| Account key derivation | -2.8, +10.2, +10.9 | +1.0, -38.1, -5.0 | -16.5, -20.0, -17.1 |
+| HKDF-SHA-512 of an account key | -10.0, -2.7, -4.7 | -6.1, -9.8, -12.8 | +0.7, +1.2, +11.2 |
+| HKDF-SHA-512, two fixed master secrets | -8.4, -6.1, +18.9 | -30.1, -60.8, -7.0 | +6.4, -14.4, -7.7 |
+| HKDF-SHA-512, zero or random master secret | -21.4, +18.1, -14.5 | -26.8, -14.0, -30.9 | -8.5, -32.3, -32.0 |
+| SHA-512 of one block, fixed or random input | +1.6, -1.0, +1.3 | +2.0, -0.3, -0.5 | +1.7, +0.3, +0.6 |
+| Largest difference of the account key derivation | 0.14 ns | 0.77 ns | 0.20 ns |
+
+### Decisions 0077 and 0082
+
+* Condition 2 does not hold. HKDF alone repeats in the default build, and the derivation repeats in every build, so [decision 0082](https://github.com/Quansium/docs/blob/main/decisions/0082-native-timing-value-follows-code-placement.md) does not apply.
+* The difference was 0.77 ns, about 2.8 clock cycles, once in the build with 32 bytes. In the default build it was at most 0.14 ns, about half a clock cycle.
+* The runs at `bfe37a7` showed no repeated value with 32 bytes. These runs do, so the explanation that the value follows the placement of the code is not confirmed.
+
+### The clock
+
+Every median of these tests lies on steps of about 10 ns, such as 1,944, 1,954, 1,964 and 1,974 ns: the clock of the processor moves in steps of 36 clock cycles. A mean difference below 1 ns is therefore a small change of how often a measurement ends one step later. A difference of one or two cycles in the operation can cause it, but so can a different moment at which the measurement starts within a step. The boost is off and the frequency is fixed, so the clock and the processor can keep a constant phase, which would make such an effect repeat within one process and change its sign in the next one. This is a hypothesis and is not shown by these runs.
+
+The new diagnostic tests named "64 times" decide between the two. They measure 64 derivations of the same master secret at once, with the inputs of the tests above. The rule was set before their first run on the timing computer:
+
+* If the time depends on the master secret, the difference of a whole measurement grows with the number of derivations: 0.1 ns for one derivation gives about 6 ns.
+* If the difference comes from the clock or the start of the measurement, it counts once and stays at about 1 ns or less for the whole measurement, 0.02 ns for each derivation.
+
 ## Alignment of the code
 
 The runs at commit `bfe37a7` measure the same code of Core as those at `1bac8d9`. Only the tests changed. Three native runs measured the account key derivation, HKDF-SHA-512 and SHA-512 with the [default alignment](20261220T011937Z-bfe37a79fc0f) of functions and with every function aligned to [32 bytes](20261220T012108Z-bfe37a79fc0f) and to [64 bytes](20261220T012239Z-bfe37a79fc0f). The alignment only changes where each function starts. A [run in WebAssembly](20261220T012416Z-bfe37a79fc0f) repeated every test of Core.
@@ -31,7 +74,7 @@ The runs at commit `bfe37a7` measure the same code of Core as those at `1bac8d9`
 | Each part alone below the threshold | Does not hold. HKDF alone gave +9.3 once in the default build and repeated at 64 bytes. The reduction, the other part, was not measured in these runs. At `1bac8d9` it gave -0.7, -0.5 and +1.7. |
 | Difference below one clock cycle | Holds. At most 0.18 ns, about two thirds of a clock cycle, in every repetition of every build. |
 
-These runs show that the value follows the placement of the code rather than its instructions. [Decision 0082](https://github.com/Quansium/docs/blob/main/decisions/0082-native-timing-value-follows-code-placement.md) amends condition 2 for native builds: it also holds when a build with functions aligned to another size, with the same instructions, shows no repeated value of the operation and of its parts that were above the threshold. The value is a known limitation of the native crates, named in the [changelog](../../CHANGELOG.md), and does not block the first release.
+These runs suggested that the value follows the placement of the code rather than its instructions. The [later runs](#code-for-the-first-release) did not confirm it. [Decision 0082](https://github.com/Quansium/docs/blob/main/decisions/0082-native-timing-value-follows-code-placement.md) amends condition 2 for native builds: it also holds when a build with functions aligned to another size, with the same instructions, shows no repeated value of the operation and of its parts that were above the threshold. With these runs alone the value did not block the first release.
 
 ### Machine code with aligned functions
 
@@ -211,6 +254,10 @@ The runs up to `f36c7ec` used the tests before their correction.
 | [`20261220T012108Z`](20261220T012108Z-bfe37a79fc0f) | The same, functions aligned to 32 bytes | 3 |
 | [`20261220T012239Z`](20261220T012239Z-bfe37a79fc0f) | The same, functions aligned to 64 bytes | 3 |
 | [`20261220T012416Z`](20261220T012416Z-bfe37a79fc0f) | Core, WebAssembly, with the diagnostic tests | 2 |
+| [`20261224T155933Z`](20261224T155933Z-6f64aa01baba) | Core, native, with the diagnostic tests, `fips204` 0.5.2 | 3 |
+| [`20261224T183659Z`](20261224T183659Z-6f64aa01baba) | Account key derivation, HKDF and SHA-512, native, functions aligned to 32 bytes | 3 |
+| [`20261224T183830Z`](20261224T183830Z-6f64aa01baba) | The same, functions aligned to 64 bytes | 3 |
+| [`20261224T184001Z`](20261224T184001Z-6f64aa01baba) | Core, WebAssembly, with the diagnostic tests, `fips204` 0.5.2 | 2 |
 
 ## Success criteria
 

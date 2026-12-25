@@ -36,6 +36,7 @@ The diagnostic tests measure parts of an operation, or inputs chosen to make a d
 | Measurement only | The input of the reduction, with an operation that only returns it |
 | Multiplication chain | A fixed or a random input of 384 dependent multiplications without branches |
 | HKDF-SHA-512 of an account key | A fixed or a random master secret, without the reduction |
+| Account key derivation and HKDF-SHA-512, 64 times | 64 derivations of the same master secret in one measurement, with the classes of the tests of one derivation. A dependence on the master secret adds up, an error of the clock counts once |
 | P-256 private key reduction, two fixed inputs | Two different fixed inputs |
 | P-256 private key reduction, zero or random input | An input of zero bytes or a random input |
 | Phrase checksum, two fixed phrases | Two different fixed phrases with a wrong checksum |

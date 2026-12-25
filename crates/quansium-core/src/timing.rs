@@ -31,6 +31,9 @@
 //! function.
 //! The tests of HKDF-SHA-512 with two fixed or a zero master secret and of SHA-512 alone take apart the
 //! HKDF of the account key derivation, whose test alone repeated values natively at commit `1bac8d9`.
+//! The tests named "64 times" measure 64 derivations of the same master secret at once: a time that
+//! depends on the master secret adds up, while an error of the clock, which moves in steps of about 10 ns
+//! on the timing computer, counts once.
 //!
 //! Steps that are not tested here:
 //!
@@ -579,6 +582,26 @@ const DIAGNOSTICS: &[Test] = &[
         run: hkdf_zero,
     },
     Test {
+        name: "account key derivation, 64 times, fixed or random input",
+        share: 0.1,
+        run: derivation_repeated,
+    },
+    Test {
+        name: "HKDF-SHA-512 of an account key, 64 times, fixed or random input",
+        share: 0.1,
+        run: hkdf_only_repeated,
+    },
+    Test {
+        name: "HKDF-SHA-512 of an account key, 64 times, two fixed inputs",
+        share: 0.1,
+        run: hkdf_two_fixed_repeated,
+    },
+    Test {
+        name: "HKDF-SHA-512 of an account key, 64 times, zero or random input",
+        share: 0.1,
+        run: hkdf_zero_repeated,
+    },
+    Test {
         name: "SHA-512 of one block, fixed or random input",
         share: 1.0,
         run: sha512_block,
@@ -758,6 +781,88 @@ fn hkdf_two_fixed(name: &'static str, samples: usize, control: bool) -> Outcome 
 fn hkdf_zero(name: &'static str, samples: usize, control: bool) -> Outcome {
     hkdf_with(name, samples, |s, class, index| {
         let random = input(name, 1, index, false);
+        *s = MasterSecret::from_bytes(select(class_mask(class, control), &[0; 32], &random));
+    })
+}
+
+/// Derivations in one measurement of the tests named "64 times".
+const REPEATS: usize = 64;
+
+/// The test `single` with [`REPEATS`] derivations of the same master secret in one measurement, with the
+/// master secrets of `single`. A time of the derivation that depends on the master secret adds up over
+/// the derivations, while an error of the clock or of the start of the measurement counts once. The mean
+/// difference is that of the whole measurement.
+fn hkdf_repeated(
+    name: &'static str,
+    single: &'static str,
+    samples: usize,
+    mut load: impl FnMut(&'static str, &mut MasterSecret, u8, u64),
+) -> Outcome {
+    let mut secret = MasterSecret::from_bytes([0; 32]);
+    measure(
+        name,
+        samples,
+        &mut secret,
+        |s, class, index| load(single, s, class, index),
+        |s| {
+            let mut x = [0u8; P256_INPUT_LEN];
+            for _ in 0..REPEATS {
+                let result = black_box(&*s).expand(&HKDF_ID, ALGORITHM_ECDSA_P256, black_box(&mut x));
+                debug_assert!(result.is_ok());
+            }
+            x
+        },
+    )
+}
+
+/// [`derivation`], [`REPEATS`] times in one measurement, with the master secrets of [`derivation`].
+fn derivation_repeated(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let mut secret = MasterSecret::from_bytes([0; 32]);
+    measure(
+        name,
+        samples,
+        &mut secret,
+        |s, class, index| {
+            *s = MasterSecret::from_bytes(input("account key derivation", class, index, control));
+        },
+        |s| {
+            for _ in 0..REPEATS {
+                let key = black_box(&*s).p256_private_key(&HKDF_ID);
+                debug_assert!(key.is_ok());
+                black_box(&key);
+            }
+        },
+    )
+}
+
+/// [`hkdf_only`], [`REPEATS`] times in one measurement.
+fn hkdf_only_repeated(name: &'static str, samples: usize, control: bool) -> Outcome {
+    hkdf_repeated(
+        name,
+        "HKDF-SHA-512 of an account key",
+        samples,
+        |label, s, class, index| {
+            *s = MasterSecret::from_bytes(input(label, class, index, control));
+        },
+    )
+}
+
+/// [`hkdf_two_fixed`], [`REPEATS`] times in one measurement.
+fn hkdf_two_fixed_repeated(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let single = "HKDF-SHA-512 of an account key, two fixed inputs";
+    let first: [u8; 32] = input(single, 0, 0, false);
+    let second: [u8; 32] = input(single, 1, 0, false);
+    hkdf_repeated(name, single, samples, |label, s, class, index| {
+        black_box(input::<32>(label, 1, index, false));
+        *s = MasterSecret::from_bytes(select(class_mask(class, control), &first, &second));
+    })
+}
+
+/// [`hkdf_zero`], [`REPEATS`] times in one measurement.
+fn hkdf_zero_repeated(name: &'static str, samples: usize, control: bool) -> Outcome {
+    let single = "HKDF-SHA-512 of an account key, zero or random input";
+    hkdf_repeated(name, single, samples, |label, s, class, index| {
+        let random = input(label, 1, index, false);
         *s = MasterSecret::from_bytes(select(class_mask(class, control), &[0; 32], &random));
     })
 }

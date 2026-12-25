@@ -5,9 +5,10 @@ Usage: python3 timing/summary.py <result directory> [more result directories]
 The summary groups the repetitions of all given directories by the way Core ran (natively, in
 WebAssembly, or in WebAssembly with one tier of V8) and prints Markdown tables in the form of
 results/README.md. For each test of an operation of Core it shows the value of t in each repetition and
-what decision 0077 says about it. Controls and diagnostic tests are listed only when a value is above
-the threshold. The summary does not decide about a release: a value that repeats natively needs the
-check of the three conditions of decision 0077, which needs the disassembly.
+whether a repeated value is within the limits of decision 0084. A test that repeats an operation in one
+measurement counts as a test of the operation. Controls and diagnostic tests are listed only when a
+value is above the threshold. The summary does not decide about a release: a repeated value within the
+limits also needs the check of the code and the entry in the changelog of decision 0084.
 
 The exit status is 0 when the summary was printed and 2 when a directory has no results of Core or a
 file cannot be read. The files of the evaluation are left out, because the evaluation is not part of
@@ -20,6 +21,10 @@ import sys
 from pathlib import Path
 
 THRESHOLD = 4.5
+# Limits of decision 0084 for the difference of one execution of an operation.
+LIMIT_CYCLES = 10
+LIMIT_SHARE = 0.001
+REPEATED = re.compile(r"^(.+), (\d+) times, ")
 TIMING_RS = Path(__file__).resolve().parent.parent / "crates" / "quansium-core" / "src" / "timing.rs"
 RESULT_FILE = re.compile(r"^(core-[a-z0-9-]+?)-(\d+)\.json$")
 
@@ -80,19 +85,33 @@ def cycle_ns(metadata):
     return 1e6 / float(frequencies.pop())
 
 
-def verdict(name, entries, native, cycle):
+def executions(name):
+    """How often one measurement of the test executes its operation."""
+    match = REPEATED.match(name)
+    return int(match.group(2)) if match else 1
+
+
+def is_operation(name, operations):
+    match = REPEATED.match(name)
+    return name in operations or (match is not None and match.group(1) in operations)
+
+
+def verdict(name, entries, cycle):
     over = [e for e in entries if above(e)]
     if not over:
         return "Below the threshold"
     if len(over) == 1:
         return "Above once, does not repeat"
-    if not native:
-        return "**Repeats, blocks the release (decision 0077)**"
-    largest = max(abs(e.get("mean_difference_ns") or 0) for e in over)
-    text = f"**Repeats, check the conditions of decision 0077**, largest difference {largest:.2f} ns"
-    if cycle:
-        text += f", {largest / cycle:.2f} clock cycles"
-    return text
+    if not cycle or any(e.get("mean_difference_ns") is None or not e.get("median_ns") for e in over):
+        return "**Repeats, the limits of decision 0084 cannot be checked**"
+    largest = max(abs(e["mean_difference_ns"]) for e in over) / executions(name)
+    share = max(abs(e["mean_difference_ns"]) / min(e["median_ns"]) for e in over)
+    within = largest / cycle <= LIMIT_CYCLES and share <= LIMIT_SHARE
+    text = "Repeats, within the limits of decision 0084" if within else "Repeats, blocks the release (decision 0084)"
+    return (
+        f"**{text}**, largest difference of one execution {largest:.2f} ns, "
+        f"{largest / cycle:.1f} clock cycles, {share:.3%}"
+    )
 
 
 def summary(directories):
@@ -114,22 +133,20 @@ def summary(directories):
         lines.append(f"* One clock cycle is {cycle:.3f} ns.")
     for group in sorted(groups):
         runs = groups[group]
-        native = group.startswith("core-native")
         lines += ["", f"## {describe_group(group)}, {len(runs)} repetitions", ""]
         tests, controls, diagnostics = {}, [], {}
         for _, _, entries in runs:
             for entry in entries:
                 if entry["control"]:
                     controls.append(entry)
-                elif entry["name"] in operations:
+                elif is_operation(entry["name"], operations):
                     tests.setdefault(entry["name"], []).append(entry)
                 else:
                     diagnostics.setdefault(entry["name"], []).append(entry)
         lines += ["| Operation | Values of t | Result |", "| --- | --- | --- |"]
-        for name in operations:
-            if name in tests:
-                values = ", ".join(value(e) for e in tests[name])
-                lines.append(f"| {name} | {values} | {verdict(name, tests[name], native, cycle)} |")
+        for name in [n for n in operations if n in tests] + [n for n in tests if n not in operations]:
+            values = ", ".join(value(e) for e in tests[name])
+            lines.append(f"| {name} | {values} | {verdict(name, tests[name], cycle)} |")
         lines.append("")
         bad_controls = [c for c in controls if above(c)]
         if controls and not bad_controls:

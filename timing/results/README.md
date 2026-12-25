@@ -6,7 +6,7 @@ A value is Welch's t of a test at the cropping where it is largest. The threshol
 
 ## Code for the first release
 
-The runs at commit `6f64aa0` measure Core with `fips204` 0.5.2: natively with the [default alignment](20261224T155933Z-6f64aa01baba) of functions and every test, natively with every function aligned to [32 bytes](20261224T183659Z-6f64aa01baba) and to [64 bytes](20261224T183830Z-6f64aa01baba) and the tests of the account key derivation, and [in WebAssembly](20261224T184001Z-6f64aa01baba) with every test. They do not allow the first release of the native crates.
+The runs at commit `6f64aa0` measure Core with `fips204` 0.5.2: natively with the [default alignment](20261224T155933Z-6f64aa01baba) of functions and every test, natively with every function aligned to [32 bytes](20261224T183659Z-6f64aa01baba) and to [64 bytes](20261224T183830Z-6f64aa01baba) and the tests of the account key derivation, and [in WebAssembly](20261224T184001Z-6f64aa01baba) with every test. Together with the runs of 25 December below, they do not allow the first release under decision 0077 and the rule for the tests of 64 derivations.
 
 | Operation | Native, 3 repetitions | WebAssembly in Node.js, 2 repetitions |
 | --- | --- | --- |
@@ -73,6 +73,32 @@ What follows for the release:
 * Condition 3 of decision 0077 does not hold for the native account key derivation, because the difference is above one clock cycle. The native crate `quansium-core` stays blocked. The crate `quansium-verify` handles only public data.
 * The tests named "64 times" have not run in WebAssembly on the timing computer. The clean result there comes from tests of one derivation, which are less sensitive. They run there before the release.
 * The rule for that run, set before it: the test of 64 account key derivations measures the operation itself, so a value above the threshold that repeats in it blocks the release of the module, like a value of the operation in decision 0077.
+
+### Runs of 64 derivations in WebAssembly
+
+The run [in WebAssembly](20261225T145444Z-6e65675f5a6d) at commit `6e65675` contains the same tests in three repetitions. The code of Core is that of the runs before.
+
+| Test in WebAssembly in Node.js | Values of t | Difference for one derivation in ns |
+| --- | --- | --- |
+| Account key derivation | -2.0, +1.6, -6.0 | -0.07, +4.69, -0.20 |
+| Account key derivation, 64 times | +6.2, -34.5, -11.5 | +0.26, -1.73, -0.61 |
+| HKDF-SHA-512, 64 times, fixed or random master secret | +2.5, -8.3, -9.5 | +0.04, -0.15, -0.17 |
+| HKDF-SHA-512, 64 times, two fixed master secrets | -0.9, -0.8, +4.5 | -0.05, -0.07, +0.06 |
+| HKDF-SHA-512, 64 times, zero or random master secret | +0.9, -2.4, +2.0 | +0.05, -0.02, +0.05 |
+
+* The test of 64 account key derivations repeats a value above the threshold. By the rule set before this run, it blocks the release of the module.
+* The largest difference is 1.73 ns for one derivation, about 6.2 clock cycles, or 0.04 percent of about 4,150 ns.
+* The test of one derivation was above the threshold once and does not repeat. All controls stayed below 2.7. The difference of 4.69 ns belongs to a value of +1.6 and comes from rare long measurements.
+* HKDF alone shows about a tenth of the difference of the whole derivation. The other part, the reduction of the P-256 private key, was not measured 64 times in WebAssembly, so its share is not known.
+
+Natively the parts were also compared with the counter of clock cycles of the same processor, in the copy of the test code described above, with 60,000 measurements in each of two processes. The values are those at the cropping of 50 percent.
+
+| Native part, counted in clock cycles | Fixed or random | Two fixed | Zero or random | Largest control |
+| --- | --- | --- | --- | --- |
+| HKDF-SHA-512 | +3.7, +3.3 | -5.0, -6.2 | -5.8, -3.9 | 2.0 |
+| Reduction of the P-256 private key | +0.1, +0.2 | -0.4, +0.3 | -1.0, -1.4 | 1.4 |
+
+Natively the dependence therefore lies in HKDF-SHA-512, with 0.2 to 0.4 clock cycles for one derivation in this comparison, and none was found in the reduction.
 
 ## Alignment of the code
 

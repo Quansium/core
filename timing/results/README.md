@@ -6,7 +6,7 @@ A value is Welch's t of a test at the cropping where it is largest. The threshol
 
 ## Code for the first release
 
-The runs at commit `6f64aa0` measure Core with `fips204` 0.5.2: natively with the [default alignment](20261224T155933Z-6f64aa01baba) of functions and every test, natively with every function aligned to [32 bytes](20261224T183659Z-6f64aa01baba) and to [64 bytes](20261224T183830Z-6f64aa01baba) and the tests of the account key derivation, and [in WebAssembly](20261224T184001Z-6f64aa01baba) with every test. Together with the runs of 25 December below, they do not allow the first release under decision 0077 and the rule for the tests of 64 derivations.
+The runs at commit `6f64aa0` measure Core with `fips204` 0.5.2: natively with the [default alignment](20261224T155933Z-6f64aa01baba) of functions and every test, natively with every function aligned to [32 bytes](20261224T183659Z-6f64aa01baba) and to [64 bytes](20261224T183830Z-6f64aa01baba) and the tests of the account key derivation, and [in WebAssembly](20261224T184001Z-6f64aa01baba) with every test. Together with the runs of 25 December below, they did not allow the first release under decision 0077 and the rule for the tests of 64 derivations. They allow it under [decision 0084](https://github.com/Quansium/docs/blob/main/decisions/0084-limits-for-timing-differences.md), as shown [below](#decision-0084).
 
 | Operation | Native, 3 repetitions | WebAssembly in Node.js, 2 repetitions |
 | --- | --- | --- |
@@ -99,6 +99,16 @@ Natively the parts were also compared with the counter of clock cycles of the sa
 | Reduction of the P-256 private key | +0.1, +0.2 | -0.4, +0.3 | -1.0, -1.4 | 1.4 |
 
 Natively the dependence therefore lies in HKDF-SHA-512, with 0.2 to 0.4 clock cycles for one derivation in this comparison, and none was found in the reduction.
+
+### Decision 0084
+
+[Decision 0084](https://github.com/Quansium/docs/blob/main/decisions/0084-limits-for-timing-differences.md) was made when these results were known. It relaxes the rules, because no change of the code is known that removes the native dependence, and sets limits instead. Its conditions for the account key derivation:
+
+* The machine code has no branches and no memory accesses that depend on the master secret, and the number of instructions and branches is the same for every kind of master secret. In WebAssembly the machine code of the engine was not checked.
+* The largest difference of one derivation in a repetition above the threshold was 1.28 ns natively, 4.6 clock cycles or 0.06 percent, and 1.73 ns in WebAssembly, 6.2 clock cycles or 0.04 percent. The limits are 10 clock cycles and 0.1 percent.
+* The changelog names the difference as a known limitation.
+
+No other operation repeated a value in the runs of the code for the first release. The files `summary.md` of the runs until 25 December still name the rules of decision 0077.
 
 ## Alignment of the code
 

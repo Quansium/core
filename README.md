@@ -2,7 +2,7 @@
 
 Cryptographic engine and SDK of [Quansium](https://github.com/Quansium), a post-quantum security project built for Elysium.
 
-The engine is built in phase 2, as described in the [design of Core](https://github.com/Quansium/docs/blob/main/architecture/core.md). The crates are experimental, and their interfaces can change in every release before 1.0. The evaluation of cryptographic libraries from phase 1 stays in this repository, as set in [decision 0030](https://github.com/Quansium/docs/blob/main/decisions/0030-library-evaluation.md).
+Version 0.1.0 is the first release. It is experimental, and the interfaces can change in every release before 1.0. The engine is described in the [design of Core](https://github.com/Quansium/docs/blob/main/architecture/core.md). The evaluation of cryptographic libraries from phase 1 stays in this repository, as set in [decision 0030](https://github.com/Quansium/docs/blob/main/decisions/0030-library-evaluation.md).
 
 ## Contents
 
@@ -18,6 +18,14 @@ The engine is built in phase 2, as described in the [design of Core](https://git
 | [`timing`](timing) | Statistical timing tests of Core and of the evaluation on a dedicated machine |
 | [`typescript`](typescript) | The TypeScript package `@quansium/core`: the WebAssembly module and its wrapper |
 | [`evaluation`](evaluation) | Comparison of candidate libraries for ML-DSA, SLH-DSA, ML-KEM, ECDSA P-256 and symmetric primitives |
+
+## Packages
+
+| Package | Registry | Install |
+| --- | --- | --- |
+| [`quansium-verify`](https://crates.io/crates/quansium-verify) | crates.io | `cargo add quansium-verify` |
+| [`quansium-core`](https://crates.io/crates/quansium-core) | crates.io | `cargo add quansium-core` |
+| [`@quansium/core`](https://www.npmjs.com/package/@quansium/core) | npm | `npm install @quansium/core` |
 
 ## Build
 

@@ -61,6 +61,17 @@ The statistical tests and their results are in [`timing/results`](../timing/resu
 * The exports check null pointers and write outputs only on success. A buffer is erased before it is released.
 * All parsers of untrusted input are fuzzed.
 
+## Verification library
+
+The review of December left out `quansium-verify`. It was added on 1 January 2027, on the code of version 0.1.0, and found no defect.
+
+* The crate handles public data only and contains no `unsafe` code.
+* The signature field, the encoding of user operations, the contexts and the recovery request were compared with the specifications and with the [account contracts](https://github.com/Quansium/contracts). Both sides check the same lengths, labels and encodings.
+* The expanded key was compared with Algorithms 23, 30, 32 and 41 of FIPS 204. Keys are computed from the public key and never read from another party without a comparison.
+* Reading a signature field checks that the P-256 key is on the curve and that `r` and `s` are in their range, before any signature is verified.
+* The result of a verification depends on the commitment that the caller passes. The documentation states that it must be read from the account.
+* The review of the account contracts is in the [`contracts` repository](https://github.com/Quansium/contracts/blob/main/security-review.md).
+
 ## Limits of this review
 
 * It was made by the project itself. An external audit is planned before mainnet.

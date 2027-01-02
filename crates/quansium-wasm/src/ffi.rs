@@ -27,8 +27,8 @@ use zeroize::Zeroize;
 
 use crate::Failure;
 use crate::api::{
-    self, FIELD_CAPACITY, MLDSA_PUBLIC_KEY_LEN, OPERATION_FIXED_LEN, Operation, P256_PUBLIC_KEY_LEN,
-    PHRASE_CAPACITY, RECOVERY_PUBLIC_KEY_LEN,
+    self, CONTENT_LEN, FIELD_CAPACITY, MLDSA_PUBLIC_KEY_LEN, OPERATION_FIXED_LEN, Operation,
+    P256_PUBLIC_KEY_LEN, PHRASE_CAPACITY, RECOVERY_PUBLIC_KEY_LEN,
 };
 use crate::stack::erased;
 
@@ -478,6 +478,53 @@ pub unsafe extern "C" fn field_commitment(field: *const u8, field_len: usize, ou
     status(unsafe { (|| api::field_commitment(bytes(field, field_len)?, array_mut(out)?))() })
 }
 
+/// Reads the content of a user operation, which is passed as in [`session_sign_operation`]. Writes the fixed
+/// part to `head_out` ([`CONTENT_LEN`] bytes), the calls to `calls_out` (`call_data_len` bytes) and their
+/// number to `count_out` (4 bytes), see [`api::operation_content`]. `calls_out` may be null if
+/// `call_data_len` is 0.
+///
+/// # Safety
+///
+/// The conditions of the module.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub unsafe extern "C" fn operation_content(
+    fixed: *const u8,
+    init_code: *const u8,
+    init_code_len: usize,
+    call_data: *const u8,
+    call_data_len: usize,
+    paymaster_and_data: *const u8,
+    paymaster_and_data_len: usize,
+    head_out: *mut u8,
+    calls_out: *mut u8,
+    count_out: *mut u8,
+) -> u32 {
+    // SAFETY: the conditions of the module.
+    status(unsafe {
+        (|| {
+            let operation = operation(
+                fixed,
+                init_code,
+                init_code_len,
+                call_data,
+                call_data_len,
+                paymaster_and_data,
+                paymaster_and_data_len,
+            )?;
+            let calls: &mut [u8] = if call_data_len == 0 {
+                &mut []
+            } else if calls_out.is_null() {
+                return Err(Failure::InvalidArgument);
+            } else {
+                // SAFETY: the caller guarantees the length and exclusivity.
+                slice::from_raw_parts_mut(calls_out, call_data_len)
+            };
+            let count = api::operation_content(&operation, array_mut::<CONTENT_LEN>(head_out)?, calls)?;
+            write_u32(count_out, count)
+        })()
+    })
+}
+
 /// Verifies a signature field (`field_len` bytes) of a user operation against the key commitment (32
 /// bytes) and the ML-DSA-65 public key ([`MLDSA_PUBLIC_KEY_LEN`] bytes), for the purpose 0 (operation)
 /// or 1 (configuration). The other arguments are those of [`session_sign_operation`]. Returns 0 if the
@@ -776,6 +823,59 @@ mod tests {
         }
         assert_ne!(out, [0; 32]);
         assert_ne!(address, [0; 20]);
+    }
+
+    #[test]
+    fn the_content_of_an_operation_is_written() {
+        // execute(0x11.., 5, 0xa9059cbb01)
+        let mut call_data = vec![0xb6, 0x1d, 0x27, 0xf6];
+        for (at, byte) in [(31, 0), (31, 5), (31, 0x60), (31, 5)] {
+            let mut word = [0; 32];
+            word[at] = byte;
+            call_data.extend_from_slice(&word);
+        }
+        call_data[16..36].fill(0x11);
+        call_data.extend_from_slice(&[0xa9, 0x05, 0x9c, 0xbb, 1]);
+        call_data.resize(4 + 5 * 32, 0);
+        let mut fixed = [0; OPERATION_FIXED_LEN];
+        fixed[67] = 2; // gas for the verification
+        fixed[147] = 3; // largest fee
+        let mut paymaster = vec![0x44; 20];
+        paymaster.resize(52, 0);
+        let mut head = [0xff; CONTENT_LEN];
+        let mut calls = vec![0xff; call_data.len()];
+        let mut count = [0xff; 4];
+        let mut read = |call_data: &[u8], calls: *mut u8, head: *mut u8| {
+            // SAFETY: the buffers have the documented sizes, and null pointers are allowed by the conditions.
+            unsafe {
+                operation_content(
+                    fixed.as_ptr(),
+                    null(),
+                    0,
+                    call_data.as_ptr(),
+                    call_data.len(),
+                    paymaster.as_ptr(),
+                    paymaster.len(),
+                    head,
+                    calls,
+                    count.as_mut_ptr(),
+                )
+            }
+        };
+        assert_eq!(read(&call_data, null_mut(), head.as_mut_ptr()), 3001);
+        assert_eq!(read(&call_data, calls.as_mut_ptr(), null_mut()), 3001);
+        assert_eq!(read(&call_data[..4], calls.as_mut_ptr(), head.as_mut_ptr()), 1010);
+        assert_eq!(read(&[], null_mut(), head.as_mut_ptr()), 1010);
+        assert_eq!(read(&call_data, calls.as_mut_ptr(), head.as_mut_ptr()), 0);
+        assert_eq!(u32_of(&count), 1);
+        assert_eq!(calls[..20], [0x11; 20]);
+        assert_eq!(calls[51], 5);
+        assert_eq!(calls[52..60], [132, 0, 0, 0, 5, 0, 0, 0]);
+        // No action with an argument, no creation, and a paymaster.
+        assert!(head[..151].iter().all(|byte| *byte == 0));
+        assert_eq!(head[151], 1);
+        assert_eq!(head[152..172], [0x44; 20]);
+        assert_eq!((head[187], head[235], head[299]), (2, 3, 6));
     }
 
     #[test]

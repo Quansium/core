@@ -2,6 +2,11 @@
 
 The crates `quansium-verify` and `quansium-core` and the npm package `@quansium/core` share one version and follow [Semantic Versioning](https://semver.org). Before 1.0, a new minor version can change interfaces.
 
+## Unreleased
+
+* `quansium-verify`: `UserOperation::content` reads what an operation does, what it can cost and who pays. It accepts only the strict encoding of Solidity. The new error has the code 1010.
+* `@quansium/core`: `operationContent` does the same. `preparationBody` and `checkPreparation` ask the Developer API for an operation and check that the answer does what was asked. Their errors have the codes 3002 to 3004.
+
 ## 0.1.0
 
 The first release of Quansium Core.

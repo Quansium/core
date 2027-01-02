@@ -5,7 +5,7 @@
 
 use quansium_core::{AccountKeyId, Phrase, RecoverySecret, Sessions, VAULT_LEN};
 use quansium_verify::{
-    Address, Context, KeyCommitment, MlDsaPublicKey, P256PublicKey, Purpose, RecoveryPublicKey,
+    Action, Address, Context, KeyCommitment, MlDsaPublicKey, P256PublicKey, Purpose, RecoveryPublicKey,
     RecoveryRequest, SignatureField, UserOperation, account, message_sha512,
 };
 
@@ -33,6 +33,13 @@ pub const RECOVERY_PUBLIC_KEY_LEN: usize = RecoveryPublicKey::LEN;
 
 /// Length of a recovery signature.
 pub const RECOVERY_SIGNATURE_LEN: usize = RecoveryRequest::SIGNATURE_LEN;
+
+/// Length of the fixed part of the content of a user operation, see [`operation_content`].
+pub const CONTENT_LEN: usize =
+    2 + RECOVERY_PUBLIC_KEY_LEN + 1 + Address::LEN + 32 + RECOVERY_PUBLIC_KEY_LEN + 1 + Address::LEN + 8 * 16;
+
+/// Length of the entry of a call, see [`operation_content`].
+pub const CALL_LEN: usize = Address::LEN + 32 + 2 * 4;
 
 /// A user operation as the exports receive it.
 #[derive(Clone, Copy, Debug)]
@@ -304,6 +311,112 @@ pub fn key_commitment(
 pub fn field_commitment(field: &[u8], out: &mut [u8; 32]) -> Result<(), Failure> {
     *out = *SignatureField::try_from(field)?.commitment().as_bytes();
     Ok(())
+}
+
+/// Reads the content of a user operation. Writes the fields with a fixed length to `head` in this order:
+///
+/// * the action (1 byte), from 0 for calls to 7 in the order of [`Action`], the length of its argument (1
+///   byte) and the argument (48 bytes): a commitment, a recovery key, an address or a delay
+/// * 0 for no creation, 1 for a creation without and 2 for one with a recovery key (1 byte), the factory
+///   (20 bytes), the commitment (32 bytes) and the recovery key (48 bytes)
+/// * 1 if there is a paymaster (1 byte) and its address (20 bytes)
+/// * eight numbers of 16 bytes in big-endian order: the gas for the verification, the call and before the
+///   verification, the largest fee, the largest priority fee, the gas of the paymaster for its verification
+///   and after the operation, and the largest cost
+///
+/// Writes an entry of [`CALL_LEN`] bytes for each call to `calls`: the target, the value and the offset and
+/// length of its data in `callData`, as 4 bytes in little-endian order. An entry is shorter than the encoding
+/// of its call, so a buffer with the length of `callData` is large enough. Returns the number of calls.
+///
+/// # Errors
+///
+/// [`Failure::InvalidArgument`] if `calls` is too small, and the error of `UserOperation::content`.
+pub fn operation_content(
+    operation: &Operation<'_>,
+    head: &mut [u8; CONTENT_LEN],
+    calls: &mut [u8],
+) -> Result<usize, Failure> {
+    let content = operation.user_operation().content()?;
+    let mut count = 0;
+    let (action, argument): (u8, &[u8]) = match &content.action {
+        Action::Calls(list) => {
+            let mut entries = calls.as_chunks_mut::<CALL_LEN>().0.iter_mut();
+            for call in list {
+                // The data is a part of `callData`.
+                let offset =
+                    (call.data.as_ptr() as usize).wrapping_sub(operation.call_data.as_ptr() as usize);
+                let mut entry = Writer(entries.next().ok_or(Failure::InvalidArgument)?);
+                entry.put(call.target.as_bytes())?;
+                entry.put(&call.value)?;
+                entry.put(&len32(offset)?)?;
+                entry.put(&len32(call.data.len())?)?;
+            }
+            count = list.len();
+            (0, &[])
+        }
+        Action::RotateAccountKey(commitment) => (1, commitment.as_bytes()),
+        Action::SetRecoveryKey(None) => (2, &[]),
+        Action::SetRecoveryKey(Some(key)) => (2, key.as_bytes()),
+        Action::CancelRecovery => (3, &[]),
+        Action::RequestUpgrade(implementation) => (4, implementation.as_bytes()),
+        Action::CancelUpgrade => (5, &[]),
+        Action::RequestDelayChange(delay) => (6, delay),
+        Action::CancelDelayChange => (7, &[]),
+        _ => return Err(Failure::InvalidArgument),
+    };
+    let mut padded = [0; RECOVERY_PUBLIC_KEY_LEN];
+    Writer(&mut padded).put(argument)?;
+    let argument_len = u8::try_from(argument.len()).map_err(|_| Failure::InvalidArgument)?;
+    let mut out = Writer(head);
+    out.put(&[action, argument_len])?;
+    out.put(&padded)?;
+    match &content.creation {
+        None => out.put(&[0; 1 + Address::LEN + 32 + RECOVERY_PUBLIC_KEY_LEN])?,
+        Some(creation) => {
+            out.put(&[1 + u8::from(creation.recovery_key.is_some())])?;
+            out.put(creation.factory.as_bytes())?;
+            out.put(creation.commitment.as_bytes())?;
+            let none = RecoveryPublicKey::new([0; RECOVERY_PUBLIC_KEY_LEN]);
+            out.put(creation.recovery_key.as_ref().unwrap_or(&none).as_bytes())?;
+        }
+    }
+    let paymaster = content.paymaster.as_ref();
+    out.put(&[u8::from(paymaster.is_some())])?;
+    out.put(paymaster.map_or(&[0; Address::LEN], |paymaster| paymaster.address.as_bytes()))?;
+    for number in [
+        content.gas.verification,
+        content.gas.call,
+        content.gas.pre_verification,
+        content.gas.max_fee,
+        content.gas.max_priority_fee,
+        paymaster.map_or(0, |paymaster| paymaster.verification_gas),
+        paymaster.map_or(0, |paymaster| paymaster.post_op_gas),
+        content.max_cost,
+    ] {
+        out.put(&number.to_be_bytes())?;
+    }
+    Ok(count)
+}
+
+/// Encodes a length or an offset.
+fn len32(len: usize) -> Result<[u8; 4], Failure> {
+    u32::try_from(len)
+        .map(u32::to_le_bytes)
+        .map_err(|_| Failure::InvalidArgument)
+}
+
+/// The part of an output that has not been written yet.
+struct Writer<'a>(&'a mut [u8]);
+
+impl Writer<'_> {
+    fn put(&mut self, bytes: &[u8]) -> Result<(), Failure> {
+        let (target, rest) = core::mem::take(&mut self.0)
+            .split_at_mut_checked(bytes.len())
+            .ok_or(Failure::InvalidArgument)?;
+        target.copy_from_slice(bytes);
+        self.0 = rest;
+        Ok(())
+    }
 }
 
 /// Verifies a signature field of a user operation for the purpose 0 (operation) or 1 (configuration).

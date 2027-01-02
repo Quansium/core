@@ -50,6 +50,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "operation_content"
+path = "fuzz_targets/operation_content.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "phrase"
 path = "fuzz_targets/phrase.rs"
 test = false

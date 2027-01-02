@@ -2,6 +2,8 @@
 // with the instance of Core and the ways to load the module in that runtime.
 
 import { Core, CoreError, ELYSIUM_MAINNET, ELYSIUM_TESTNET, ENTRY_POINT_V0_9 } from '../dist/index.js';
+import { contentTests } from './content.mjs';
+import { bytes, equal, hex, ok, same, throwsCode } from './helpers.mjs';
 
 // The phrases of the tests of quansium-core.
 const BACKUP =
@@ -13,8 +15,6 @@ const KEY = { chainId: ELYSIUM_TESTNET, accountIndex: 0, keyIndex: 0 };
 const ACCOUNT = new Uint8Array(20).fill(0x11);
 const HASH = new Uint8Array(32).fill(7);
 
-const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-const bytes = (text) => Uint8Array.from(text.replace(/^0x/, '').match(/../g) ?? [], (pair) => parseInt(pair, 16));
 const ENTRY_POINT = bytes(ENTRY_POINT_V0_9);
 
 const OPERATION = {
@@ -27,28 +27,6 @@ const OPERATION = {
   gasFees: new Uint8Array(32).fill(3),
   paymasterAndData: new Uint8Array(),
 };
-
-function ok(condition, message = 'assertion failed') {
-  if (!condition) throw new Error(message);
-}
-
-function equal(actual, expected) {
-  if (actual !== expected) throw new Error(`expected ${String(expected)}, got ${String(actual)}`);
-}
-
-function same(actual, expected) {
-  equal(hex(actual), hex(expected));
-}
-
-function throwsCode(body, code) {
-  try {
-    body();
-  } catch (error) {
-    if (error instanceof CoreError && error.code === code) return;
-    throw new Error(`expected CoreError ${code}, got ${error}`);
-  }
-  throw new Error(`expected CoreError ${code}, nothing was thrown`);
-}
 
 /** Runs `body` while `crypto.getRandomValues` throws. */
 function withFailingRandom(body) {
@@ -429,6 +407,7 @@ export const tests = [
     equal(ELYSIUM_TESTNET, 99_801n);
     equal(ENTRY_POINT.length, 20);
   }],
+  ...contentTests,
 ];
 
 /** Creates the instance of Core that the tests share. */

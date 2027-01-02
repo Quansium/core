@@ -15,6 +15,8 @@ import { CoreError } from './errors.js';
 
 export { CoreError } from './errors.js';
 export { ELYSIUM_MAINNET, ELYSIUM_TESTNET, ENTRY_POINT_V0_9 } from './chains.js';
+export { checkPreparation, preparationBody } from './preparation.js';
+export type { CheckedPreparation, PreparationRequest } from './preparation.js';
 
 /** Lengths of the formats, as in the Rust crates. */
 const PHRASE_CAPACITY = 256;
@@ -26,6 +28,8 @@ const RECOVERY_SIGNATURE_LEN = 16_224;
 const VAULT_LEN = 104;
 const ADDRESS_LEN = 20;
 const OPERATION_FIXED_LEN = 148;
+const CONTENT_LEN = 300;
+const CALL_LEN = 60;
 
 /** Largest number of bytes that `crypto.getRandomValues` fills in one call. */
 const RANDOM_PART = 65_536;
@@ -68,6 +72,80 @@ export interface UserOperation {
 
 /** Purpose of the signature of a user operation: an execution function or a configuration function. */
 export type OperationPurpose = 'operation' | 'configuration';
+
+/** Call that an account makes. */
+export interface AccountCall {
+  /** Address that is called, 20 bytes. */
+  readonly target: Uint8Array;
+  /** Amount of HYPE in its smallest unit. */
+  readonly value: bigint;
+  /** Data of the call, empty for a transfer. */
+  readonly data: Uint8Array;
+}
+
+/** Creation of an account by its factory. Accept only a factory that you know. */
+export interface AccountCreation {
+  /** Address of the factory, 20 bytes. */
+  readonly factory: Uint8Array;
+  /** Commitment to the first account key, 32 bytes. */
+  readonly commitment: Uint8Array;
+  /** First recovery key, 48 bytes, if the account gets one. */
+  readonly recoveryKey?: Uint8Array | undefined;
+}
+
+/**
+ * Function of the account that a user operation calls: calls of other contracts, or one change of the
+ * configuration. `delay` is the new delay in seconds. Without `recoveryKey`, the key is removed.
+ */
+export type OperationAction =
+  | { readonly type: 'calls'; readonly calls: readonly AccountCall[] }
+  | { readonly type: 'rotateAccountKey'; readonly commitment: Uint8Array }
+  | { readonly type: 'setRecoveryKey'; readonly recoveryKey: Uint8Array | undefined }
+  | { readonly type: 'cancelRecovery' }
+  | { readonly type: 'requestUpgrade'; readonly implementation: Uint8Array }
+  | { readonly type: 'cancelUpgrade' }
+  | { readonly type: 'requestDelayChange'; readonly delay: bigint }
+  | { readonly type: 'cancelDelayChange' };
+
+/** What a user operation does, what it can cost and who pays. */
+export interface OperationContent {
+  /** What the account does. */
+  readonly action: OperationAction;
+  /** Purpose of the signature, which follows from the action. */
+  readonly purpose: OperationPurpose;
+  /** The account that the operation creates first, if any. */
+  readonly creation: AccountCreation | undefined;
+  /** Limits for gas and its price. */
+  readonly gas: OperationGas;
+  /** Contract that pays for the gas. Without one, the account pays. */
+  readonly paymaster: OperationPaymaster | undefined;
+  /** Largest cost of the gas in the smallest unit of HYPE. */
+  readonly maxCost: bigint;
+}
+
+/** Limits for gas and its price in a user operation. */
+export interface OperationGas {
+  /** `verificationGasLimit`. */
+  readonly verification: bigint;
+  /** `callGasLimit`. */
+  readonly call: bigint;
+  /** `preVerificationGas`. */
+  readonly preVerification: bigint;
+  /** `maxFeePerGas`, in the smallest unit of HYPE. */
+  readonly maxFee: bigint;
+  /** `maxPriorityFeePerGas`, in the smallest unit of HYPE. */
+  readonly maxPriorityFee: bigint;
+}
+
+/** Paymaster of a user operation and its limits for gas. */
+export interface OperationPaymaster {
+  /** Address of the contract that pays, 20 bytes. */
+  readonly address: Uint8Array;
+  /** `paymasterVerificationGasLimit`. */
+  readonly verificationGas: bigint;
+  /** `paymasterPostOpGasLimit`. */
+  readonly postOpGas: bigint;
+}
 
 /** Public keys of an account key. */
 export interface AccountPublicKey {
@@ -160,6 +238,18 @@ interface Exports {
   ): number;
   key_commitment(mldsa: number, p256: number, out: number): number;
   field_commitment(field: number, fieldLen: number, out: number): number;
+  operation_content(
+    fixed: number,
+    initCode: number,
+    initCodeLen: number,
+    callData: number,
+    callDataLen: number,
+    paymasterAndData: number,
+    paymasterAndDataLen: number,
+    headOut: number,
+    callsOut: number,
+    countOut: number,
+  ): number;
   verify_operation(
     field: number,
     fieldLen: number,
@@ -346,6 +436,80 @@ function operationBuffers(frame: Frame, operation: UserOperation): [number, numb
     frame.input(operation.paymasterAndData),
     operation.paymasterAndData.length,
   ];
+}
+
+/** A number in big-endian order. */
+function bigEndian(bytes: Uint8Array): bigint {
+  let value = 0n;
+  for (const byte of bytes) value = (value << 8n) | BigInt(byte);
+  return value;
+}
+
+/** Reads the output of `operation_content`. `calls` holds an entry for each call. */
+function readContent(head: Uint8Array, calls: Uint8Array, callData: Uint8Array): OperationContent {
+  let at = 0;
+  const take = (len: number): Uint8Array => head.slice(at, (at += len));
+  const byte = (): number => take(1)[0] ?? 0;
+  const number = (): bigint => bigEndian(take(16));
+  const code = byte();
+  const argumentLen = byte();
+  const action = readAction(code, take(RECOVERY_PUBLIC_KEY_LEN).slice(0, argumentLen), calls, callData);
+  const created = byte();
+  const factory = take(ADDRESS_LEN);
+  const commitment = take(32);
+  const recoveryKey = take(RECOVERY_PUBLIC_KEY_LEN);
+  const sponsored = byte() === 1;
+  const address = take(ADDRESS_LEN);
+  const gas = {
+    verification: number(),
+    call: number(),
+    preVerification: number(),
+    maxFee: number(),
+    maxPriorityFee: number(),
+  };
+  const paymaster = { address, verificationGas: number(), postOpGas: number() };
+  return {
+    action,
+    purpose: action.type === 'calls' ? 'operation' : 'configuration',
+    creation: created === 0 ? undefined : { factory, commitment, recoveryKey: created === 2 ? recoveryKey : undefined },
+    gas,
+    paymaster: sponsored ? paymaster : undefined,
+    maxCost: number(),
+  };
+}
+
+function readAction(code: number, argument: Uint8Array, calls: Uint8Array, callData: Uint8Array): OperationAction {
+  switch (code) {
+    case 0: {
+      const view = new DataView(calls.buffer, calls.byteOffset, calls.length);
+      const list: AccountCall[] = [];
+      for (let at = 0; at < calls.length; at += CALL_LEN) {
+        const offset = view.getUint32(at + 52, true);
+        list.push({
+          target: calls.slice(at, at + ADDRESS_LEN),
+          value: bigEndian(calls.subarray(at + ADDRESS_LEN, at + 52)),
+          data: callData.slice(offset, offset + view.getUint32(at + 56, true)),
+        });
+      }
+      return { type: 'calls', calls: list };
+    }
+    case 1:
+      return { type: 'rotateAccountKey', commitment: argument };
+    case 2:
+      return { type: 'setRecoveryKey', recoveryKey: argument.length === 0 ? undefined : argument };
+    case 3:
+      return { type: 'cancelRecovery' };
+    case 4:
+      return { type: 'requestUpgrade', implementation: argument };
+    case 5:
+      return { type: 'cancelUpgrade' };
+    case 6:
+      return { type: 'requestDelayChange', delay: bigEndian(argument) };
+    case 7:
+      return { type: 'cancelDelayChange' };
+    default:
+      throw new CoreError(INVALID_ARGUMENT);
+  }
 }
 
 async function compile(source: ModuleSource): Promise<WebAssembly.Module> {
@@ -756,6 +920,26 @@ export class Core {
       const out = f.alloc(32);
       check(x.field_commitment(s, field.length, out));
       return f.read(out, 32);
+    });
+  }
+
+  /**
+   * Reads what a user operation does, what it can cost and who pays, so that an application can show it
+   * before signing. The result does not say whether the operation will succeed.
+   *
+   * @throws {@link CoreError} with the code 1001 for a wrong length of a field, or 1010 if the operation
+   *   does not call a function of an account in the strict encoding of Solidity or its numbers are too
+   *   large.
+   */
+  operationContent(operation: UserOperation): OperationContent {
+    return this.#call((x, f) => {
+      const op = operationBuffers(f, operation);
+      const [, , , callData, callDataLen] = op;
+      const head = f.alloc(CONTENT_LEN);
+      const calls = f.alloc(callDataLen);
+      const count = f.alloc(4);
+      check(x.operation_content(...op, head, calls, count));
+      return readContent(f.read(head, CONTENT_LEN), f.read(calls, CALL_LEN * f.u32(count)), f.read(callData, callDataLen));
     });
   }
 

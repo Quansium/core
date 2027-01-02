@@ -8,12 +8,13 @@ Fuzz targets for the parsers of untrusted input of Core, as set in the [design o
 | `public_keys` | P-256, ML-DSA-65 and recovery public keys | A key that is read encodes back to the same bytes, and the expanded key is computed |
 | `recovery_request` | Message `M` of a recovery request and a signature | A request that is read encodes back to the same bytes, and verification ends without a panic |
 | `user_operation` | `paymasterAndData` of a user operation | Encoding and hashing agree on rejection, and the length of `M` stays within its bounds |
+| `operation_content` | `callData` and `initCode` of a user operation | An input that is read equals the strict encoding of its content |
 | `phrase` | Backup phrase or recovery phrase | No phrase is accepted as both kinds |
 | `vault` | Vault, opened with a fixed password | Parameters of Argon2id above the written values but within the accepted ranges are skipped, because each costs seconds and up to 1 GiB |
 
 * Key events are not parsed by Core. The wallet reads them through the SDK, whose parsers get their own targets.
 * Every pull request runs each target for 30 seconds. The workflow [`fuzz`](../.github/workflows/fuzz.yml) runs each target for 30 minutes every week.
-* The seeds of the corpus are the inputs of the [test vectors](../vectors). An input that caused a finding is added to `regressions/<target>` and runs in every pull request.
+* The seeds of the corpus are the inputs of the [test vectors](../vectors) and calls of each function of an account. An input that caused a finding is added to `regressions/<target>` and runs in every pull request.
 
 ## Use
 

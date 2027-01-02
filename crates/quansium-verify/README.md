@@ -9,6 +9,7 @@ Quansium is an independent project. It is not affiliated with, endorsed by or sp
 ## Contents
 
 * Chains, contexts, the encoding of user operations, key commitments, events and account addresses of the [specifications](https://github.com/Quansium/docs/blob/main/specs/README.md)
+* The content of user operations: what an account does, what it can cost and who pays, to be shown before signing
 * Verification of account signatures, which combine ML-DSA-65 of FIPS 204 and ECDSA P-256 as in RFC 10073
 * Verification of recovery requests, signed with SLH-DSA-SHA2-192s of FIPS 205
 

@@ -31,6 +31,9 @@ pub enum Error {
     KeyMismatch,
     /// A component of a signature is not valid. Code 1009.
     InvalidSignature,
+    /// The content of a user operation cannot be read: it does not call a function of an account in the
+    /// strict encoding of Solidity, or its numbers are too large. Code 1010.
+    UnreadableOperation,
 }
 
 impl Error {
@@ -47,6 +50,7 @@ impl Error {
             Self::CommitmentMismatch => 1007,
             Self::KeyMismatch => 1008,
             Self::InvalidSignature => 1009,
+            Self::UnreadableOperation => 1010,
         }
     }
 }
@@ -65,6 +69,7 @@ impl fmt::Display for Error {
             Self::CommitmentMismatch => "the keys in the signature do not match the key commitment",
             Self::KeyMismatch => "the expanded key in the signature does not belong to the public key",
             Self::InvalidSignature => "the signature is not valid",
+            Self::UnreadableOperation => "the content of the user operation cannot be read",
         };
         f.write_str(message)
     }

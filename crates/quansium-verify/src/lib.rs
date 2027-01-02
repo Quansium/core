@@ -5,7 +5,7 @@
 //! that only verifies does not contain the signing interfaces of `quansium-core`.
 //!
 //! The crate is experimental and not audited. It provides the chains, the context of account signatures,
-//! the encoding of user operations, the public keys, the expanded ML-DSA-65 key, the key commitment, the
+//! the encoding and the content of user operations, the public keys, the expanded ML-DSA-65 key, the key commitment, the
 //! events, the address of an account, the verification of the signature field of an account and the
 //! recovery request.
 
@@ -29,6 +29,7 @@ mod backend;
 pub mod chains;
 mod commitment;
 mod composite;
+mod content;
 mod context;
 mod ecdsa;
 mod error;
@@ -43,6 +44,7 @@ mod signature;
 
 pub use address::Address;
 pub use commitment::KeyCommitment;
+pub use content::{Action, Call, Creation, Gas, OperationContent, Paymaster};
 pub use context::{Context, Purpose};
 pub use error::Error;
 pub use expanded::ExpandedKey;

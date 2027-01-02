@@ -1,6 +1,6 @@
 /**
- * Messages of the error codes of Core. They are the messages of the Rust crates, and a test of
- * `quansium-wasm` checks that both agree.
+ * Messages of the error codes of Core. Up to the code 3001 they are the messages of the Rust crates, and a
+ * test of `quansium-wasm` checks that both agree. The others belong to functions of this package alone.
  */
 export const MESSAGES: Readonly<Record<number, string>> = {
   1001: 'the byte string has the wrong length',
@@ -12,6 +12,7 @@ export const MESSAGES: Readonly<Record<number, string>> = {
   1007: 'the keys in the signature do not match the key commitment',
   1008: 'the expanded key in the signature does not belong to the public key',
   1009: 'the signature is not valid',
+  1010: 'the content of the user operation cannot be read',
   2001: 'a cryptographic backend failed',
   2002: 'the random source failed',
   2003: 'the phrase is a BIP-39 phrase of another wallet',
@@ -29,6 +30,9 @@ export const MESSAGES: Readonly<Record<number, string>> = {
   2015: 'the session is not open',
   2016: 'the instance has no session handles left',
   3001: 'an argument of the call is not valid',
+  3002: 'the prepared operation differs from the request',
+  3003: 'the response holds no prepared operation',
+  3004: 'the gas of the prepared operation can cost more than allowed',
 };
 
 /** An error of Core, with the same numeric code as in Rust. */

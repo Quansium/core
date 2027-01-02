@@ -73,7 +73,7 @@ mod tests {
     use std::string::ToString;
 
     /// Every error that an export can return.
-    const ALL: [Failure; 26] = [
+    const ALL: [Failure; 27] = [
         Failure::Verify(VerifyError::InvalidLength),
         Failure::Verify(VerifyError::FieldTooLong),
         Failure::Verify(VerifyError::InvalidPaymasterSignatureLength),
@@ -83,6 +83,7 @@ mod tests {
         Failure::Verify(VerifyError::CommitmentMismatch),
         Failure::Verify(VerifyError::KeyMismatch),
         Failure::Verify(VerifyError::InvalidSignature),
+        Failure::Verify(VerifyError::UnreadableOperation),
         Failure::Core(CoreError::Backend),
         Failure::Core(CoreError::RandomSource),
         Failure::Core(CoreError::OtherWalletPhrase),
@@ -111,6 +112,8 @@ mod tests {
                 let (code, message) = line.trim().split_once(": '")?;
                 Some((code.parse().ok()?, message.strip_suffix("',")?))
             })
+            // Codes above 3001 belong to functions that only the wrapper has.
+            .filter(|(code, _)| *code <= 3001)
             .collect();
         let expected: std::vec::Vec<(u32, std::string::String)> = ALL
             .iter()
